@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
+
 ## 6.19.0 - 2026-11-25
 
 - Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))

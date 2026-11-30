@@ -274,19 +274,21 @@ class Matrix extends Field implements FieldInterface
      * them, so the index only lines up when every block has the same type. Limiting the data to the one block
      * keeps them in step.
      *
-     * Blocks are found the same way as `_getBlockKey()`, so data without an index (e.g. a sub-field mapped
-     * alongside the element field, rather than within it) belongs to the first block.
+     * Data without an index (e.g. a sub-field mapped alongside the element field rather than within it, or to a
+     * node outside the Matrix field) isn't tied to any one block, so every block gets it.
      *
      * @param string $nodePath
      * @return array
      */
     private function _getBlockFeedData(string $nodePath): array
     {
-        $blockIndex = $this->_getBlockIndex($nodePath);
+        $blockIndex = $this->_getBlockIndex($nodePath) ?? 0;
         $blockData = [];
 
         foreach ($this->feedData as $path => $value) {
-            if ($this->_getBlockIndex($path) === $blockIndex) {
+            $pathIndex = $this->_getBlockIndex($path);
+
+            if ($pathIndex === null || $pathIndex === $blockIndex) {
                 $blockData[$this->_resetBlockIndex($path)] = $value;
             }
         }
@@ -295,14 +297,14 @@ class Matrix extends Field implements FieldInterface
     }
 
     /**
-     * Returns the block index of a node path: its first numeric segment after the first, or 0 if there isn't one.
+     * Returns the block index of a node path: its first numeric segment after the first, or null if there isn't one.
      *
      * @param string $nodePath
-     * @return int
+     * @return int|null
      */
-    private function _getBlockIndex(string $nodePath): int
+    private function _getBlockIndex(string $nodePath): ?int
     {
-        return preg_match('/^.+?\/(\d+)(\/|$)/', $nodePath, $matches) ? (int)$matches[1] : 0;
+        return preg_match('/^.+?\/(\d+)(\/|$)/', $nodePath, $matches) ? (int)$matches[1] : null;
     }
 
     /**
