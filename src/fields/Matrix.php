@@ -333,17 +333,7 @@ class Matrix extends Field implements FieldInterface
      */
     private function _getBlockKey(array $nodePathSegments, string $blockHandle, string $fieldHandle): string
     {
-        // keep iterating through the $nodePathSegments until we
-        // either reach a numeric value - use it, or the end of the array in which case we want to use zero
-        $blockIndex = Hash::get($nodePathSegments, 1);
-        if (!is_numeric($blockIndex)) {
-            $nodePathSegments = array_slice($nodePathSegments, 1);
-            if (count($nodePathSegments) > 1) {
-                return $this->_getBlockKey($nodePathSegments, $blockHandle, $fieldHandle);
-            } else {
-                $blockIndex = 0;
-            }
-        }
+        $blockIndex = $this->_getBlockIndex(implode('/', $nodePathSegments)) ?? 0;
 
         return $blockIndex . '.' . $blockHandle . '.' . $fieldHandle;
     }
