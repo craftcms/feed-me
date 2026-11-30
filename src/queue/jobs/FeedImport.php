@@ -14,6 +14,7 @@ use craft\feedme\services\Process;
 use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\Queue;
+use craft\i18n\Translation;
 use craft\queue\BaseBatchedJob;
 use Throwable;
 use yii\queue\RetryableJobInterface;
@@ -197,6 +198,7 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
                     'feed' => $this->feed,
                     'limit' => $this->limit,
                     'offset' => $this->offset,
+                    'continueOnError' => $this->continueOnError,
                     'processedElementIds' => $this->processedElementIds,
                     'startTime' => $this->startTime,
                 ]));
@@ -217,7 +219,7 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
      */
     protected function defaultDescription(): string
     {
-        return Craft::t('feed-me', 'Running {name} feed.', ['name' => $this->feed->name]);
+        return Translation::prep('feed-me', 'Running {name} feed.', ['name' => $this->feed->name]);
     }
 
     /**
@@ -244,6 +246,7 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
             $nextFeed = SequencesRecord::find()
                 ->select(['feedId', 'options'])
                 ->where(['key' => $sequenceKey])
+                ->orderBy(['id' => SORT_ASC])
                 ->one();
 
             if ($nextFeed) {

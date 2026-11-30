@@ -1,23 +1,71 @@
 # Release Notes for Feed Me
 
+## 6.19.0 - 2026-11-25
+
+- Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
+- Fixed a bug where saving a feed without an import strategy failed without saying why. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
+
+## 6.18.0 - 2026-11-24
+
+> [!WARNING]
+> Remote assets are now downloaded using Guzzle by default.
+> See [Configuration > Configuration options](https://docs.craftcms.com/feed-me/v6/get-started/configuration.html#configuration-options) for more details.
+
+- Added translations for Arabic, Chinese, Croatian, Czech, Danish, Dutch, English (UK), French, French (Canada), German, German (Switzerland), Greek, Hebrew, Hungarian, Icelandic, Indonesian, Italian, Japanese, Korean, Kyrgyz, Norwegian Bokmål, Norwegian Nynorsk, Persian, Polish, Portuguese, Russian, Slovak, Spanish, Swedish, Thai, Turkish, Ukrainian, and Welsh. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Remote asset downloads now always use Guzzle’s curl handler, even when a custom handler is configured.
+- Remote assets are no longer decompressed when downloaded.
+- Remote asset downloads now only send credentials from `clientOptions` and `config/guzzle.php` when the asset is on the same origin as the feed URL.
+- Remote asset downloads that return an empty response are now treated as failed.
+- Deprecated the `assetDownloadCurl` and `assetDownloadGuzzle` config settings.
+- Remote asset downloads that use `fopen()` now log a deprecation warning.
+- Fixed a bug where a failed asset download could be imported as the asset on subsequent feed runs.
+- Fixed a bug where element type names, option labels, and some messages were always shown in English. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a bug where feed names and the plugin name were translated with the `feed-me` category instead of `site`. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a bug where feed import job descriptions were shown in the language of the user who started the import. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-mcxq-jpmm-57v9)
+
+## 6.17.0 - 2026-10-27
+
+- Added support for importing into Mapbox Address fields. ([#1774](https://github.com/craftcms/feed-me/pull/1774))
+- Added the ability to match SolSpace Calendar Events by custom fields. ([#1772](https://github.com/craftcms/feed-me/pull/1772))
+- Fixed an “Integrity Constraint Violation” database error that could occur when importing new elements with nested content. ([#1773](https://github.com/craftcms/feed-me/issues/1773)) 
+
+## 6.16.2 2026-10-26
+
+- Fixed a bug where Link field mappings saved before Feed Me 6.15.0 were ignored. ([#1766](https://github.com/craftcms/feed-me/issues/1766))
+- Fixed a bug where values that don’t parse to a string could no longer be used as unique identifiers, as of 6.15.0. ([#1767](https://github.com/craftcms/feed-me/issues/1767))
+
+## 6.16.1 2026-10-11
+
+- Fixed [medium-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerabilities. (GHSA-g2p2-gwh8-c64r, GHSA-g8mg-7c85-qg77)
+
+## 6.16.0 2026-10-11
+
+> [!WARNING]
+> Feed and asset URLs that resolve to private IP addresses are now rejected, unless their hostname is listed in the `allowedPrivateHosts` config setting.
+> See [Configuration > Example `allowedPrivateHosts`](https://docs.craftcms.com/feed-me/v6/get-started/configuration.html#example-allowedprivatehosts) on how to do that.
+
+- Fixed a [medium-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-v533-4rcx-hc48)
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) missing authorization vulnerability. (GHSA-jq8j-33m8-2rhx)
+
 ## 6.15.2 - 2026-09-15
 
-- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) authorization bypass vulnerability. (GHSA-h39w-mqrj-63wh)
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) authorization bypass vulnerability. ([GHSA-h39w-mqrj-63wh](https://github.com/craftcms/feed-me/security/advisories/GHSA-h39w-mqrj-63wh))
 
 ## 6.15.1 - 2026-08-28
 
-- Fixed a bug where importing into an assets field that doesn’t have "All volumes" selected and doesn’t restrict uploads to a single location would throw an error. ([#1764](https://github.com/craftcms/feed-me/pull/1764))
+- Fixed a bug where importing into an assets field that doesn’t have “All volumes” selected and doesn’t restrict uploads to a single location would throw an error. ([#1764](https://github.com/craftcms/feed-me/pull/1764))
 
 ## 6.15.0 - 2026-08-25
 
 - Added support for importing into Craft’s native Link field. ([#1757](https://github.com/craftcms/feed-me/pull/1757))
-- Removed the Feed Me specific "Clear pending job queue" utility. ([#1759](https://github.com/craftcms/feed-me/pull/1759))
+- Removed the Feed Me specific “Clear pending job queue” utility. ([#1759](https://github.com/craftcms/feed-me/pull/1759))
 - Fixed a bug where importing into an Asset field by ID only searched the default upload volume, not all volumes the field has access to. ([#1755](https://github.com/craftcms/feed-me/pull/1755))
 - Fixed a bug where entries created via the Entries field mapping might not get a Post Date set under specific circumstances. ([#1755](https://github.com/craftcms/feed-me/pull/1755))
 - Fixed a bug where a “No stock value was present” error was logged for Commerce Product variants even when the Stock field was set to “Don’t import”. ([#1760](https://github.com/craftcms/feed-me/pull/1760))
 - Fixed a bug where users trying to use a URL field as a unique identifier would get an error since Craft 5.4.10.1. ([#1756](https://github.com/craftcms/feed-me/pull/1756))
-- Fixed a bug where couldn’t import text into a native alt field for an asset, but only via Assets field and the sub-field mechanism. ([#1761](https://github.com/craftcms/feed-me/pull/1761))
-- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-wq63-9pmc-5mwx)
+- Fixed a bug where you couldn’t import text into a native alt field for an asset, but only via an Assets field and the sub-field mechanism. ([#1761](https://github.com/craftcms/feed-me/pull/1761))
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. ([GHSA-wq63-9pmc-5mwx](https://github.com/craftcms/feed-me/security/advisories/GHSA-wq63-9pmc-5mwx))
 
 ## 6.14.0 - 2026-07-08
 

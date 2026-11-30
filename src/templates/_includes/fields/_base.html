@@ -22,8 +22,8 @@
 {% set optionsPath = path|join('.') ~ '.options' %}
 
 {% set namespace = 'fieldMapping[' ~ namespacePath ~ ']' %}
-{% set value = hash_get(feed.fieldMapping, nodePath) %}
-{% set defaultValue = hash_get(feed.fieldMapping, defaultPath) %}
+{% set value = legacyNode ?? hash_get(feed.fieldMapping, nodePath) %}
+{% set defaultValue = legacyDefault ?? hash_get(feed.fieldMapping, defaultPath) %}
 
 {% set classes = classes ?? [] %}
 {% set elementFields = elementFields ?? null %}
@@ -215,7 +215,8 @@
             {% set elementFieldHandle = elementField['handle'] ?? elementField['attribute'] ?? '' %}
             {% set nativeField = false %}
 
-            {% if elementField is instance of('craft\\base\\Field')  %}
+            {# Craft 6 fields extend CraftCms\Cms\Field\Field #}
+            {% if elementField is instance of('craft\\base\\Field') or elementField is instance of('CraftCms\\Cms\\Field\\Field') %}
                 {% set fieldClass = craft.feedme.fields.getRegisteredField(className(elementField)) %}
                 {% if parentPath is defined %}
                     {% set path = parentPath|merge([ 'fields', elementFieldHandle ]) %}

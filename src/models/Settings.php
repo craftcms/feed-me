@@ -100,14 +100,16 @@ class Settings extends Model
 
     /**
      * @var bool
+     * @deprecated in 6.18.0
      */
     public bool $assetDownloadCurl = false;
 
     /**
      * @var bool
      * @since 5.9.0
+     * @deprecated in 6.18.0
      */
-    public bool $assetDownloadGuzzle = false;
+    public bool $assetDownloadGuzzle = true;
 
     /**
      * Whether the pagination URL should allow path/relative URL values
@@ -115,4 +117,37 @@ class Settings extends Model
      * @since 5.15.0
      */
     public bool $allowPathInPaginationUrl = false;
+
+    /**
+     * Hostnames that are allowed to resolve to private IP addresses, e.g. `'feeds.internal'` or `'*.ddev.site'`.
+     * A leading `*.` wildcard matches any subdomain. Can only be set in `config/feed-me.php`.
+     * @var string[]
+     * @since 6.16.0
+     */
+    public array $allowedPrivateHosts = [];
+
+    /**
+     * @inheritdoc
+     */
+    public function fields(): array
+    {
+        $fields = parent::fields();
+        // allowedPrivateHosts, clientOptions, requestOptions, feedOptions can't be set from the UI so no point in storing them in the project config
+        unset($fields['allowedPrivateHosts'], $fields['clientOptions'], $fields['requestOptions'], $fields['feedOptions']);
+
+        return $fields;
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function extraFields(): array
+    {
+        return [
+            'allowedPrivateHosts',
+            'clientOptions',
+            'requestOptions',
+            'feedOptions',
+        ];
+    }
 }
