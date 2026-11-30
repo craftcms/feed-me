@@ -34,13 +34,21 @@ beforeEach(function() {
 });
 
 /**
- * Parses `$feedData` into a `matrix` field whose `block` entry type has a `heading` Plain Text
- * field, from the `matrix/heading` node, and an `images` Assets field, matched by ID from the
- * `matrix/image` node. The assets' native `alt` is set from `$altNode` and their custom caption
- * from `$captionNode`. Its `textBlock` entry type has a `text` Plain Text field, from the
- * `matrix/text` node.
+ * Parses `$feedData` into a `matrix` field - see {@see matrixWithImages()}.
  */
-function parseMatrixWithImages(array $feedData, string $altNode, string $captionNode): mixed
+function parseMatrixWithImages(array $feedData, string $altNode, string $captionNode, string $root = 'matrix'): mixed
+{
+    return matrixWithImages($feedData, $altNode, $captionNode, $root)->parseField();
+}
+
+/**
+ * Returns the service for a `matrix` field whose `block` entry type has a `heading` Plain Text
+ * field, from the `{$root}/heading` node, and an `images` Assets field, matched by ID from the
+ * `{$root}/image` node. The assets' native `alt` is set from `$altNode` and their custom caption
+ * from `$captionNode`. Its `textBlock` entry type has a `text` Plain Text field, from the
+ * `{$root}/text` node.
+ */
+function matrixWithImages(array $feedData, string $altNode, string $captionNode, string $root = 'matrix'): Matrix
 {
     $volume = test()->volume;
 
@@ -83,9 +91,9 @@ function parseMatrixWithImages(array $feedData, string $altNode, string $caption
         'blocks' => [
             'block' => [
                 'fields' => [
-                    'heading' => ['node' => 'matrix/heading', 'field' => PlainText::class],
+                    'heading' => ['node' => "$root/heading", 'field' => PlainText::class],
                     'images' => [
-                        'node' => 'matrix/image',
+                        'node' => "$root/image",
                         'field' => AssetsField::class,
                         'options' => ['match' => 'id'],
                         'nativeFields' => [
@@ -99,13 +107,13 @@ function parseMatrixWithImages(array $feedData, string $altNode, string $caption
             ],
             'textBlock' => [
                 'fields' => [
-                    'text' => ['node' => 'matrix/text', 'field' => PlainText::class],
+                    'text' => ['node' => "$root/text", 'field' => PlainText::class],
                 ],
             ],
         ],
     ];
 
-    return $service->parseField();
+    return $service;
 }
 
 function altOf(Asset $asset): ?string
@@ -212,4 +220,65 @@ it('gives each image the sub-fields from its own block when blocks are of mixed 
     expect(captionOf($first))->toBe('First caption');
     expect(altOf($second))->toBe('Second alt');
     expect(captionOf($second))->toBe('Second caption');
+});
+
+it('finds the blocks of a Matrix field with each block wrapped in its own node', function() {
+    // e.g. XML like `<matrix><block>…<image/><image/></block></matrix>`, where
+    // the images' index comes after the block index.
+    $first = ElementFactory::createAsset($this->volume);
+    $second = ElementFactory::createAsset($this->volume);
+    $third = ElementFactory::createAsset($this->volume);
+
+    $blocks = parseMatrixWithImages([
+        'matrix/block/0/heading' => 'First heading',
+        'matrix/block/0/image/0' => (string)$first->id,
+        'matrix/block/0/image/1' => (string)$second->id,
+        'matrix/block/0/alt' => 'First alt',
+        'matrix/block/1/heading' => 'Second heading',
+        'matrix/block/1/image/0' => (string)$third->id,
+        'matrix/block/1/alt' => 'Second alt',
+    ], 'matrix/block/alt', 'matrix/block/caption', 'matrix/block');
+
+    expect($blocks)->toHaveCount(2);
+    expect($blocks['new1']['fields']['heading'])->toBe('First heading');
+    expect($blocks['new1']['fields']['images'])->toBe([$first->id, $second->id]);
+    expect($blocks['new2']['fields']['heading'])->toBe('Second heading');
+    expect($blocks['new2']['fields']['images'])->toBe([$third->id]);
+    expect(altOf($first))->toBe('First alt');
+    expect(altOf($third))->toBe('Second alt');
+});
+
+it('finds the blocks of a Matrix field with only images mapped, wrapped in their own node', function() {
+    // Like the Images block in the "Importing into Matrix" guide, with a caption next to the
+    // images. With nothing else mapped, the blocks' common path came out as `Matrix/MatrixBlock/Images`,
+    // so the captions weren't seen as part of their blocks and every image got the first one.
+    $first = ElementFactory::createAsset($this->volume);
+    $second = ElementFactory::createAsset($this->volume);
+    $third = ElementFactory::createAsset($this->volume);
+
+    $service = matrixWithImages([
+        'Matrix/MatrixBlock/0/Images/Image/0' => (string)$first->id,
+        'Matrix/MatrixBlock/0/Images/Image/1' => (string)$second->id,
+        'Matrix/MatrixBlock/0/Alt' => 'First alt',
+        'Matrix/MatrixBlock/0/Caption' => 'First caption',
+        'Matrix/MatrixBlock/1/Images/Image' => (string)$third->id,
+        'Matrix/MatrixBlock/1/Alt' => 'Second alt',
+        'Matrix/MatrixBlock/1/Caption' => 'Second caption',
+    ], 'Matrix/MatrixBlock/Alt', 'Matrix/MatrixBlock/Caption', 'Matrix/MatrixBlock');
+
+    // Only map the images
+    unset($service->fieldInfo['blocks']['textBlock'], $service->fieldInfo['blocks']['block']['fields']['heading']);
+    $service->fieldInfo['blocks']['block']['fields']['images']['node'] = 'Matrix/MatrixBlock/Images/Image';
+
+    $blocks = $service->parseField();
+
+    expect($blocks)->toHaveCount(2);
+    expect($blocks['new1']['fields']['images'])->toBe([$first->id, $second->id]);
+    expect($blocks['new2']['fields']['images'])->toBe([$third->id]);
+    expect(altOf($first))->toBe('First alt');
+    expect(captionOf($first))->toBe('First caption');
+    expect(altOf($second))->toBe('First alt');
+    expect(captionOf($second))->toBe('First caption');
+    expect(altOf($third))->toBe('Second alt');
+    expect(captionOf($third))->toBe('Second caption');
 });
