@@ -18,6 +18,11 @@ use craft\helpers\ArrayHelper;
  */
 class Matrix extends Field implements FieldInterface
 {
+    /**
+     * Matches the block index of a node path: its first numeric segment after the first one.
+     */
+    private const BLOCK_INDEX_PATTERN = '/^(.+?\/)(\d+)(\/|$)/';
+
     // Properties
     // =========================================================================
 
@@ -304,7 +309,7 @@ class Matrix extends Field implements FieldInterface
      */
     private function _getBlockIndex(string $nodePath): ?int
     {
-        return preg_match('/^.+?\/(\d+)(\/|$)/', $nodePath, $matches) ? (int)$matches[1] : null;
+        return preg_match(self::BLOCK_INDEX_PATTERN, $nodePath, $matches) ? (int)$matches[2] : null;
     }
 
     /**
@@ -315,7 +320,7 @@ class Matrix extends Field implements FieldInterface
      */
     private function _resetBlockIndex(string $nodePath): string
     {
-        return preg_replace('/^(.+?\/)\d+(\/|$)/', '${1}0$2', $nodePath, 1);
+        return preg_replace(self::BLOCK_INDEX_PATTERN, '${1}0$3', $nodePath, 1);
     }
 
     /**
