@@ -175,6 +175,27 @@ it('reads sub-fields mapped to nodes outside the blocks', function() {
     expect(captionOf($second))->toBe('Photo source');
 });
 
+it('gives each block its own sub-field values from delimited nodes outside the blocks', function() {
+    // Values are picked from the list by the block's index. Re-indexing each block to 0 for
+    // its sub-fields made every block pick the first value.
+    $first = ElementFactory::createAsset($this->volume);
+    $second = ElementFactory::createAsset($this->volume);
+
+    parseMatrixWithImages([
+        'matrix/0/heading' => 'First heading',
+        'matrix/0/image' => (string)$first->id,
+        'matrix/1/heading' => 'Second heading',
+        'matrix/1/image' => (string)$second->id,
+        'alts' => 'First alt-|-Second alt',
+        'captions' => 'First caption-|-Second caption',
+    ], 'alts', 'captions');
+
+    expect(altOf($first))->toBe('First alt');
+    expect(captionOf($first))->toBe('First caption');
+    expect(altOf($second))->toBe('Second alt');
+    expect(captionOf($second))->toBe('Second caption');
+});
+
 it('gives every image in a single block the sub-fields mapped alongside them', function() {
     // A block that isn't in an array (e.g. a nested Matrix) has no block index in its paths,
     // so the images' own index is mistaken for one. Every image used to get the sub-fields,

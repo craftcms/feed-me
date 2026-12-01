@@ -106,7 +106,7 @@ class Matrix extends Field implements FieldInterface
                 // Element sub-fields (e.g. an asset's caption) are looked up by the block's index, so give
                 // the field only this block's data, re-indexed to match
                 if (Hash::get($subFieldInfo, 'fields') || Hash::get($subFieldInfo, 'nativeFields')) {
-                    [$subFeedData, $subFieldInfo['node']] = $this->_getBlockFeedData($nodePath, Hash::get($subFieldInfo, 'options.filenameNode'));
+                    [$subFeedData, $subFieldInfo['node']] = $this->_getBlockFeedData($nodePath);
                 }
 
                 // Parse each field via their own fieldtype service
@@ -280,35 +280,36 @@ class Matrix extends Field implements FieldInterface
      * keeps them in step.
      *
      * Data without an index (e.g. a sub-field mapped alongside the element field rather than within it, or to a
-     * node outside the Matrix field) isn't tied to any one block, so every block gets it. The exception is a list of
-     * asset filenames, which assets pick from by the block's index, so the earlier blocks' filenames are dropped.
+     * node outside the Matrix field) isn't tied to any one block, so every block gets it. The exception is a delimited
+     * list, which is picked from by the block's index, so the earlier blocks' values are dropped.
      *
      * @param string $nodePath
-     * @param string|null $filenameNode
      * @return array
      */
-    private function _getBlockFeedData(string $nodePath, ?string $filenameNode = null): array
+    private function _getBlockFeedData(string $nodePath): array
     {
         $blockIndex = $this->_getBlockIndex($nodePath) ?? 0;
+        $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
         $blockData = [];
 
         foreach ($this->feedData as $path => $value) {
             $pathIndex = $this->_getBlockIndex($path);
 
-            if ($pathIndex === null || $pathIndex === $blockIndex) {
+            if ($pathIndex === $blockIndex) {
                 $blockData[$this->_resetBlockIndex($path)] = $value;
-            }
-        }
+            } elseif ($pathIndex === null) {
+                // The block is now the first one, so its value must be the first in a delimited list too
+                if ($blockIndex > 0 && is_string($value) && str_contains($value, $delimiter)) {
+                    $values = array_slice(explode($delimiter, $value), $blockIndex);
 
-        // The block is now the first one, so its filename must be the first in the list too
-        if ($filenameNode && $blockIndex > 0 && is_string($blockData[$filenameNode] ?? null)) {
-            $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
-            $filenames = array_slice(explode($delimiter, $blockData[$filenameNode]), $blockIndex);
+                    if (!$values) {
+                        continue;
+                    }
 
-            if ($filenames) {
-                $blockData[$filenameNode] = implode($delimiter, $filenames);
-            } else {
-                unset($blockData[$filenameNode]);
+                    $value = implode($delimiter, $values);
+                }
+
+                $blockData[$path] = $value;
             }
         }
 
