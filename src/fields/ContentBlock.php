@@ -138,6 +138,14 @@ class ContentBlock extends Field implements FieldInterface
             $node = Hash::get($subFieldInfo, 'node');
 
             $nestedFieldNodes = Hash::extract($subFieldInfo, 'fields.{*}.node');
+
+            // A Link field also has nodes for the elements it links to
+            $nestedFieldNodes = array_merge(
+                $nestedFieldNodes,
+                Hash::extract($subFieldInfo, 'elements.{*}.node'),
+                Hash::extract($subFieldInfo, 'elements.{*}.url.node'),
+            );
+
             $nestedBlockNodes = Hash::extract($subFieldInfo, 'blocks.{*}.{*}.{*}.node');
 
             if ($nestedBlockNodes) {
