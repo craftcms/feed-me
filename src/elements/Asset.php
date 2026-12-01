@@ -40,6 +40,14 @@ class Asset extends Element
      */
     public static string $class = AssetElement::class;
 
+    /**
+     * @inheritdoc
+     */
+    public function getName(): string
+    {
+        return Craft::t('app', 'Asset');
+    }
+
     // Templates
     // =========================================================================
 
@@ -111,7 +119,7 @@ class Asset extends Element
     public function setModel($settings): ElementInterface
     {
         $this->element = new AssetElement();
-        $this->element->volumeId = $settings['elementGroup'][AssetElement::class];
+        $this->element->volumeId = (int)$settings['elementGroup'][AssetElement::class];
 
         $siteId = Hash::get($settings, 'siteId');
 
