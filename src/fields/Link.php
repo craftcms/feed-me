@@ -65,7 +65,7 @@ class Link extends Field implements FieldInterface
      * @param LinkField $field
      * @return array
      */
-    public static function getElementLinkTypes(LinkField $field): array
+    public static function getElementLinkTypes($field): array
     {
         $linkTypes = [];
 
@@ -259,8 +259,11 @@ class Link extends Field implements FieldInterface
         if ($linkType instanceof AssetLinkType) {
             $criteria['volumeId'] = self::_getVolumeIds($linkType);
 
-            if ($linkType->allowedKinds) {
-                $criteria['kind'] = $linkType->allowedKinds;
+            // Craft 6 restricts file kinds with the link type's selection condition instead
+            $allowedKinds = $linkType->allowedKinds ?? null;
+
+            if ($allowedKinds) {
+                $criteria['kind'] = $allowedKinds;
             }
         } else {
             $sourceCriteria = self::_getSourceCriteria($linkType);
@@ -300,7 +303,9 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        if ($linkType->allowedKinds && !in_array(AssetsHelper::getFileKindByExtension(AssetHelper::getRemoteUrlFilename($url)), $linkType->allowedKinds, true)) {
+        $allowedKinds = $linkType->allowedKinds ?? null;
+
+        if ($allowedKinds && !in_array(AssetsHelper::getFileKindByExtension(AssetHelper::getRemoteUrlFilename($url)), $allowedKinds, true)) {
             Plugin::info('`{handle}` - Not uploading `{url}`, as the link type doesn’t allow its file kind.', ['handle' => $this->fieldHandle, 'url' => $url]);
 
             return null;
@@ -467,7 +472,8 @@ class Link extends Field implements FieldInterface
             $sources = [];
 
             foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
-                if ($volume->getFs()->hasUrls) {
+                // Craft 6 volumes have URLs themselves, rather than their filesystems
+                if (method_exists($volume, 'sourceHasUrls') ? $volume->sourceHasUrls() : $volume->getFs()->hasUrls) {
                     $sources[] = "volume:$volume->uid";
                 }
             }
@@ -496,7 +502,7 @@ class Link extends Field implements FieldInterface
             foreach ($criteria['volumeId'] ?? Craft::$app->getVolumes()->getAllVolumeIds() as $volumeId) {
                 $layouts[] = Craft::$app->getVolumes()->getVolumeById($volumeId)?->getFieldLayout();
             }
-        } elseif ($elementType === EntryElement::class) {
+        } elseif (is_a($elementType, EntryElement::class, true)) {
             // Only entries in sections can be linked to, not nested entries
             $sections = isset($criteria['sectionId'])
                 ? array_map(fn(int $sectionId) => Craft::$app->getEntries()->getSectionById($sectionId), $criteria['sectionId'])
@@ -507,7 +513,7 @@ class Link extends Field implements FieldInterface
                     $layouts[] = $entryType->getFieldLayout();
                 }
             }
-        } elseif ($elementType === CategoryElement::class) {
+        } elseif (is_a($elementType, CategoryElement::class, true)) {
             foreach ($criteria['groupId'] ?? Craft::$app->getCategories()->getAllGroupIds() as $groupId) {
                 $layouts[] = Craft::$app->getCategories()->getGroupById($groupId)?->getFieldLayout();
             }
