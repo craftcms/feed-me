@@ -334,19 +334,24 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        $fieldInfo = ['options' => ['conflict' => Hash::get($elementInfo, 'options.conflict') ?: AssetElement::SCENARIO_INDEX]];
-        $assetIds = AssetHelper::fetchRemoteImage([$url], $fieldInfo, $this->feed, null, $this->element, $folder->id);
+        $match = Hash::get($elementInfo, 'options.match') ?: 'id';
+        $setsMatchField = (bool)$volume->getFieldLayout()->getFieldByHandle($match);
+
+        // If the uploaded asset gets the field it's matched by, later imports find it by that, so always upload a new
+        // file (renamed if the filename is taken) rather than reusing a file with the same name, which another
+        // asset's identifier may be set on. Otherwise, reuse it, so the file isn't uploaded again on every import.
+        $conflict = $setsMatchField ? AssetElement::SCENARIO_CREATE : AssetElement::SCENARIO_INDEX;
+        $assetIds = AssetHelper::fetchRemoteImage([$url], ['options' => ['conflict' => $conflict]], $this->feed, null, $this->element, $folder->id);
         $assetId = $assetIds[0] ?? null;
 
         if (!$assetId) {
             return null;
         }
 
-        $match = Hash::get($elementInfo, 'options.match') ?: 'id';
-        $asset = AssetElement::find()->id($assetId)->status(null)->one();
+        $asset = $setsMatchField ? AssetElement::find()->id($assetId)->status(null)->one() : null;
 
         // Set the field the asset is matched by, so it's found next time
-        if ($asset && $asset->getFieldLayout()?->getFieldByHandle($match)) {
+        if ($asset) {
             try {
                 $asset->setFieldValue($match, $identifier);
                 Craft::$app->getElements()->saveElement($asset, true, true, Hash::get($this->feed, 'updateSearchIndexes'));
