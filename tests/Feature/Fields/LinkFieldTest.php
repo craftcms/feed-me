@@ -2,7 +2,9 @@
 
 namespace craft\feedme\tests\Feature\Fields;
 
+use Closure;
 use Craft;
+use craft\base\Element;
 use craft\elements\Asset as AssetElement;
 use craft\elements\ContentBlock as ContentBlockElement;
 use craft\elements\Entry as EntryElement;
@@ -33,6 +35,9 @@ beforeEach(function() {
     // Assets::getUserTemporaryUploadFolder() caches the folder in memory, but its row is rolled back
     // with each test's transaction
     (fn() => $this->_userTempFolders = [])->call(Craft::$app->getAssets());
+    // Element sources are cached in memory too, so they'd include sections and volumes from earlier tests
+    (fn() => $this->sources = [])->call(Craft::$app->getElementSources());
+    Closure::bind(fn() => self::$sources = [], null, Element::class)();
 });
 
 /**
@@ -137,7 +142,16 @@ it('links to a matched element on the feed’s site', function() {
 it('passes element nodes to a Link field in a Content Block field', function() {
     // Content Block fields only pass a sub-field the feed data for its mapped nodes, and didn't
     // include a Link field's element nodes, so it never received the element to link to.
-    $entry = ElementFactory::createEntry(['slug' => 'linked-entry']);
+    // Entry link types only allow sections with URLs
+    $siteId = Craft::$app->getSites()->getPrimarySite()->id;
+    $section = ElementFactory::createSection([
+        'siteSettings' => [$siteId => new Section_SiteSettings([
+            'siteId' => $siteId,
+            'hasUrls' => true,
+            'uriFormat' => 'news/{slug}',
+        ])],
+    ]);
+    $entry = ElementFactory::createEntry(['sectionId' => $section->id, 'typeId' => $section->getEntryTypes()[0]->id, 'slug' => 'linked-entry']);
 
     $fieldsService = Craft::$app->getFields();
     $linkField = new LinkField(['name' => 'Button', 'handle' => 'button' . StringHelper::randomString(6), 'types' => ['url', 'entry']]);
@@ -456,4 +470,25 @@ it('doesn’t upload to a volume the link type no longer allows', function() {
 
     expect(AssetElement::find()->id($assetId)->one()?->volumeId)->toBe($allowedVolume->id);
     expect(AssetElement::find()->volumeId($oldVolume->id)->count())->toEqual(0);
+});
+
+it('doesn’t match or upload when none of the link type’s sources exist', function() {
+    $volume = ElementFactory::createVolume();
+    $asset = ElementFactory::createAsset($volume);
+
+    // The link type's only volume has been deleted
+    [, $elements] = assetLinkSetup($volume, 'filename');
+    $field = new LinkField([
+        'types' => ['url', 'asset'],
+        'typeSettings' => ['asset' => ['sources' => ['volume:' . StringHelper::UUID()]]],
+    ]);
+
+    $parsed = linkService($field, $elements, [
+        'type' => 'asset',
+        'identifier' => $asset->getFilename(),
+        'url' => 'https://example.com/' . $asset->getFilename(),
+    ])->parseField();
+
+    expect($parsed)->toBeNull();
+    expect(AssetElement::find()->count())->toEqual(1);
 });

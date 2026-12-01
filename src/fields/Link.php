@@ -280,11 +280,7 @@ class Link extends Field implements FieldInterface
                 $criteria['kind'] = $allowedKinds;
             }
         } else {
-            $sourceCriteria = self::_getSourceCriteria($linkType);
-
-            if ($sourceCriteria) {
-                $criteria += $sourceCriteria;
-            }
+            $criteria += self::_getSourceCriteria($linkType) ?? [];
         }
 
         if (Craft::$app->getIsMultiSite()) {
@@ -586,24 +582,32 @@ class Link extends Field implements FieldInterface
 
     /**
      * Returns the element query criteria for the sources a link type allows (e.g. `volume:{uid}`, `section:{uid}`),
-     * or an empty array if it allows them all.
+     * or `null` if it allows them all. The criteria have an empty list of IDs if it allows none.
      *
      * @param BaseElementLinkType $linkType
-     * @return array
+     * @return array|null
      */
-    private static function _getSourceCriteria(BaseElementLinkType $linkType): array
+    private static function _getSourceCriteria(BaseElementLinkType $linkType): ?array
     {
+        $elementType = self::_elementType($linkType);
+        [$sourceKind, $table, $param] = match (true) {
+            is_a($elementType, AssetElement::class, true) => ['volume', Table::VOLUMES, 'volumeId'],
+            is_a($elementType, EntryElement::class, true) => ['section', Table::SECTIONS, 'sectionId'],
+            is_a($elementType, CategoryElement::class, true) => ['group', Table::CATEGORYGROUPS, 'groupId'],
+            default => [null, null, null],
+        };
+
+        // We can't narrow down other element types' sources
+        if (!$param) {
+            return null;
+        }
+
         // A link type set to allow all sources only allows the ones Craft offers for it, e.g. not volumes or
         // sections without URLs
         $sources = $linkType->sources ?? self::_getAvailableSourceKeys($linkType);
 
-        $tables = [
-            'volume' => [Table::VOLUMES, 'volumeId'],
-            'section' => [Table::SECTIONS, 'sectionId'],
-            'group' => [Table::CATEGORYGROUPS, 'groupId'],
-        ];
-
-        $criteria = [];
+        // Sources that no longer exist are left out, so if none are left, the list of IDs is empty
+        $ids = [];
 
         foreach ($sources as $source) {
             if ($source === '*') {
@@ -612,7 +616,7 @@ class Link extends Field implements FieldInterface
 
             if ($source === 'singles') {
                 foreach (Craft::$app->getEntries()->getSectionsByType(Section::TYPE_SINGLE) as $section) {
-                    $criteria['sectionId'][] = $section->id;
+                    $ids[] = $section->id;
                 }
 
                 continue;
@@ -620,20 +624,19 @@ class Link extends Field implements FieldInterface
 
             [$kind, $uid] = array_pad(explode(':', $source, 2), 2, null);
 
-            if (!isset($tables[$kind]) || !$uid) {
+            if ($kind !== $sourceKind || !$uid) {
                 // A source we can't narrow down by (e.g. a custom source), so allow them all
-                return [];
+                return null;
             }
 
-            [$table, $param] = $tables[$kind];
             $id = Db::idByUid($table, $uid);
 
             if ($id) {
-                $criteria[$param][] = $id;
+                $ids[] = $id;
             }
         }
 
-        return $criteria;
+        return [$param => $ids];
     }
 
     /**
