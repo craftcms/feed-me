@@ -115,6 +115,26 @@ test('a block with only a title is kept', function() {
     expect($blocks['new1']['title'])->toBe('Just a title');
 });
 
+test('a block with only a title and no field values is kept', function() {
+    // https://github.com/craftcms/feed-me/pull/1786 - when none of a block's custom fields
+    // had a value, the block had no "fields" key, which caused an "Undefined array key" error.
+    $blocks = parseMatrix([
+        'matrix/0/title' => 'Just a title',
+    ]);
+
+    expect($blocks)->toHaveCount(1);
+    expect($blocks['new1']['title'])->toBe('Just a title');
+});
+
+test('a block with only a text value and no title is kept', function() {
+    $blocks = parseMatrix([
+        'matrix/0/text' => 'Hello',
+    ]);
+
+    expect($blocks)->toHaveCount(1);
+    expect($blocks['new1']['fields']['text'])->toBe('Hello');
+});
+
 test('a block with only a date is kept', function() {
     // https://github.com/craftcms/feed-me/issues/1707 - the Date field service returns a
     // DateTime object, which wasn't considered a non-empty value, so a nested entry whose only

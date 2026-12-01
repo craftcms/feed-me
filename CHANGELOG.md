@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786))
+
 ## 6.19.0 - 2026-11-25
 
 - Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
