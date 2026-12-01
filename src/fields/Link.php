@@ -77,14 +77,14 @@ class Link extends Field implements FieldInterface
             $elementType = self::_elementType($linkType);
 
             $matchOptions = [
-                ['value' => 'id', 'label' => Craft::t('feed-me', 'ID')],
-                ['value' => 'title', 'label' => Craft::t('feed-me', 'Title')],
+                ['value' => 'id', 'label' => Craft::t('app', 'ID')],
+                ['value' => 'title', 'label' => Craft::t('app', 'Title')],
             ];
 
             if ($linkType instanceof AssetLinkType) {
-                $matchOptions[] = ['value' => 'filename', 'label' => Craft::t('feed-me', 'Filename')];
+                $matchOptions[] = ['value' => 'filename', 'label' => Craft::t('app', 'Filename')];
             } elseif ($elementType::hasUris()) {
-                $matchOptions[] = ['value' => 'slug', 'label' => Craft::t('feed-me', 'Slug')];
+                $matchOptions[] = ['value' => 'slug', 'label' => Craft::t('app', 'Slug')];
             }
 
             foreach (self::_getMatchFields($linkType) as $matchField) {
@@ -280,7 +280,16 @@ class Link extends Field implements FieldInterface
         $query = $elementType::find();
         Craft::configure($query, $criteria);
 
-        Plugin::info('Search for existing {type} with query `{i}`', ['type' => $elementType::lowerDisplayName(), 'i' => Json::encode($criteria)]);
+        $message = match ($elementType::refHandle()) {
+            'asset' => 'Search for existing asset with query `{i}`',
+            'category' => 'Search for existing category with query `{i}`',
+            'entry' => 'Search for existing entry with query `{i}`',
+            'product' => 'Search for existing product with query `{i}`',
+            'variant' => 'Search for existing variant with query `{i}`',
+            default => 'Search for existing element with query `{i}`',
+        };
+
+        Plugin::info($message, ['i' => Json::encode($criteria)]);
 
         $id = $query->ids()[0] ?? null;
 

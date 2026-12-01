@@ -145,7 +145,15 @@
                 {% import '_includes/forms' as forms %}
 
                 <div class="element-match">
-                    <span>{{ 'Data provided for this {type} is:'|t('feed-me', { type: elementLinkType.name|lower }) }}</span>
+                    {% set dataLabels = {
+                        asset: 'Data provided for this asset is:'|t('feed-me'),
+                        category: 'Data provided for this category is:'|t('feed-me'),
+                        entry: 'Data provided for this entry is:'|t('feed-me'),
+                        product: 'Data provided for this product is:'|t('feed-me'),
+                        variant: 'Data provided for this variant is:'|t('feed-me'),
+                    } %}
+
+                    <span>{{ dataLabels[typeId] ?? 'Data provided for this element is:'|t('feed-me') }}</span>
 
                     {{ forms.selectField({
                         name: 'options[match]',
