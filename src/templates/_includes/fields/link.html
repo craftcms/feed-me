@@ -132,7 +132,10 @@
         {% set legacyDefault = null %}
         {% set default = null %}
 
-        {% embed 'feed-me/_includes/fields/_base' %}
+        {# These rows have no default value, so “Use default value” can’t be mapped #}
+        {% embed 'feed-me/_includes/fields/_base' with {
+            feedData: feedData|filter(option => option.value != 'usedefault'),
+        } %}
             {% block fieldSettings %}
 
             {% endblock %}
