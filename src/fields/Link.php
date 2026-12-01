@@ -269,11 +269,14 @@ class Link extends Field implements FieldInterface
 
         if ($linkType instanceof AssetLinkType) {
             $criteria['volumeId'] = self::_getVolumeIds($linkType);
+            $allowedKinds = self::_getAllowedKinds($linkType);
 
-            // Craft 6 restricts file kinds with the link type's selection condition instead
-            $allowedKinds = $linkType->allowedKinds ?? null;
+            // An empty list means the link type doesn't allow any file kind
+            if ($allowedKinds === []) {
+                return null;
+            }
 
-            if ($allowedKinds) {
+            if ($allowedKinds !== null) {
                 $criteria['kind'] = $allowedKinds;
             }
         } else {
@@ -323,9 +326,9 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        $allowedKinds = $linkType->allowedKinds ?? null;
+        $allowedKinds = self::_getAllowedKinds($linkType);
 
-        if ($allowedKinds && !in_array(AssetsHelper::getFileKindByExtension(AssetHelper::getRemoteUrlFilename($url)), $allowedKinds, true)) {
+        if ($allowedKinds !== null && !in_array(AssetsHelper::getFileKindByExtension(AssetHelper::getRemoteUrlFilename($url)), $allowedKinds, true)) {
             Plugin::info('`{handle}` - Not uploading `{url}`, as the link type doesn’t allow its file kind.', ['handle' => $this->fieldHandle, 'url' => $url]);
 
             return null;
@@ -541,6 +544,25 @@ class Link extends Field implements FieldInterface
     {
         // elementType() is protected
         return (fn() => static::elementType())->call($linkType);
+    }
+
+    /**
+     * Returns the file kinds an Asset link type allows.
+     *
+     * @param AssetLinkType $linkType
+     * @return string[]|null The kinds, which can be empty if it allows none, or `null` if it allows any kind
+     */
+    private static function _getAllowedKinds(AssetLinkType $linkType): ?array
+    {
+        // Craft 5 has an `allowedKinds` setting, which it leaves unset when any kind is allowed
+        if (property_exists($linkType, 'allowedKinds')) {
+            return $linkType->allowedKinds ?: null;
+        }
+
+        // Craft 6 stores them as File Type rules in the link type's selection condition
+        $condition = $linkType->getSelectionCondition();
+
+        return $condition ? AssetHelper::getConditionKinds($condition->getConditionRules()) : null;
     }
 
     /**

@@ -406,3 +406,28 @@ it('moves assets uploaded for a Link field in a Matrix field once the new owner 
         expect($asset->getFieldValue($importedId->handle))->toBe((string)(401 + $i));
     }
 });
+
+it('only matches and uploads file kinds the link type allows', function() {
+    $volume = ElementFactory::createVolume();
+    $text = ElementFactory::createAsset($volume);
+
+    $field = new LinkField([
+        'types' => ['url', 'asset'],
+        'typeSettings' => ['asset' => ['sources' => ['volume:' . $volume->uid], 'allowedKinds' => ['image']]],
+    ]);
+
+    $elements = ['asset' => [
+        'node' => 'identifier',
+        'url' => ['node' => 'url'],
+        'options' => ['match' => 'filename', 'upload' => '1', 'volume' => $volume->uid],
+    ]];
+
+    $parsed = linkService($field, $elements, [
+        'type' => 'asset',
+        'identifier' => $text->getFilename(),
+        'url' => 'https://example.com/' . $text->getFilename(),
+    ])->parseField();
+
+    expect($parsed)->toBeNull();
+    expect(AssetElement::find()->volumeId($volume->id)->count())->toEqual(1);
+});
