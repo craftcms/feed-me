@@ -492,3 +492,17 @@ it('doesn’t match or upload when none of the link type’s sources exist', fun
     expect($parsed)->toBeNull();
     expect(AssetElement::find()->count())->toEqual(1);
 });
+
+it('uses the mapped value as is when the element identifier is empty', function() {
+    $entry = ElementFactory::createEntry();
+    $field = new LinkField(['types' => ['url', 'entry']]);
+    $service = linkService($field, ['entry' => ['node' => 'slug', 'options' => ['match' => 'slug']]], ['type' => 'entry', 'slug' => '']);
+
+    // So an empty value clears the link when empty values are set
+    expect($service->parseField())->toBe(['type' => 'entry']);
+
+    // A value mapped alongside, like an element ID, still links
+    $service->fieldInfo['fields']['value'] = ['node' => 'value'];
+    $service->feedData['value'] = (string)$entry->id;
+    expect($service->parseField())->toBe(['type' => 'entry', 'value' => (string)$entry->id]);
+});

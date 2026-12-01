@@ -206,24 +206,29 @@ class Link extends Field implements FieldInterface
         }
 
         $identifier = DataHelper::fetchValue($this->feedData, $elementInfo, $this->feed);
+
+        // Without an identifier, use the mapped value as is, like when no element is mapped. That way an empty
+        // value still clears the link when empty values are set.
+        if ($identifier === null || $identifier === '' || !is_scalar($identifier)) {
+            return $preppedData;
+        }
+
         $elementType = self::_elementType($linkType);
         $elementName = $elementType::lowerDisplayName();
         $siteId = (int)(Hash::get($this->feed, 'siteId') ?: Craft::$app->getSites()->getCurrentSite()->id);
 
-        if ($identifier !== null && $identifier !== '' && is_scalar($identifier)) {
-            $elementId = $this->_findLinkedElementId($linkType, $identifier, $elementInfo, $siteId);
+        $elementId = $this->_findLinkedElementId($linkType, $identifier, $elementInfo, $siteId);
 
-            if (!$elementId && $linkType instanceof AssetLinkType && Hash::get($elementInfo, 'options.upload')) {
-                $elementId = $this->_uploadLinkedAsset($linkType, $identifier, $elementInfo);
-            }
+        if (!$elementId && $linkType instanceof AssetLinkType && Hash::get($elementInfo, 'options.upload')) {
+            $elementId = $this->_uploadLinkedAsset($linkType, $identifier, $elementInfo);
+        }
 
-            if ($elementId) {
-                // Link to the element on the site it was found on. Given a bare ID, Craft would use the current site,
-                // which is the primary site during an import.
-                $preppedData['value'] = sprintf('{%s:%s@%s:url}', $elementType::refHandle(), $elementId, $siteId);
+        if ($elementId) {
+            // Link to the element on the site it was found on. Given a bare ID, Craft would use the current site,
+            // which is the primary site during an import.
+            $preppedData['value'] = sprintf('{%s:%s@%s:url}', $elementType::refHandle(), $elementId, $siteId);
 
-                return $preppedData;
-            }
+            return $preppedData;
         }
 
         $value = $preppedData['value'] ?? null;
