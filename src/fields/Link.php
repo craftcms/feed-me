@@ -22,6 +22,7 @@ use craft\helpers\Assets as AssetsHelper;
 use craft\helpers\Db;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
+use craft\models\Section;
 use Throwable;
 
 /**
@@ -257,6 +258,10 @@ class Link extends Field implements FieldInterface
 
         if ($linkType instanceof AssetLinkType) {
             $criteria['volumeId'] = self::_getVolumeIds($linkType);
+
+            if ($linkType->allowedKinds) {
+                $criteria['kind'] = $linkType->allowedKinds;
+            }
         } else {
             $sourceCriteria = self::_getSourceCriteria($linkType);
 
@@ -292,6 +297,12 @@ class Link extends Field implements FieldInterface
         $url = DataHelper::fetchValue($this->feedData, Hash::get($elementInfo, 'url', []), $this->feed);
 
         if (!is_string($url) || !UrlHelper::isAbsoluteUrl($url)) {
+            return null;
+        }
+
+        if ($linkType->allowedKinds && !in_array(AssetsHelper::getFileKindByExtension(AssetHelper::getRemoteUrlFilename($url)), $linkType->allowedKinds, true)) {
+            Plugin::info('`{handle}` - Not uploading `{url}`, as the link type doesn’t allow its file kind.', ['handle' => $this->fieldHandle, 'url' => $url]);
+
             return null;
         }
 
@@ -386,11 +397,9 @@ class Link extends Field implements FieldInterface
      */
     private static function _getSourceCriteria(BaseElementLinkType $linkType): array
     {
-        $sources = $linkType->sources;
-
-        if (!is_array($sources)) {
-            return [];
-        }
+        // A link type set to allow all sources only allows the ones Craft offers for it, e.g. not volumes or
+        // sections without URLs
+        $sources = $linkType->sources ?? self::_getAvailableSourceKeys($linkType);
 
         $tables = [
             'volume' => [Table::VOLUMES, 'volumeId'],
@@ -401,10 +410,22 @@ class Link extends Field implements FieldInterface
         $criteria = [];
 
         foreach ($sources as $source) {
+            if ($source === '*') {
+                continue;
+            }
+
+            if ($source === 'singles') {
+                foreach (Craft::$app->getEntries()->getSectionsByType(Section::TYPE_SINGLE) as $section) {
+                    $criteria['sectionId'][] = $section->id;
+                }
+
+                continue;
+            }
+
             [$kind, $uid] = array_pad(explode(':', $source, 2), 2, null);
 
             if (!isset($tables[$kind]) || !$uid) {
-                // A source we can't narrow down by (e.g. singles), so allow them all
+                // A source we can't narrow down by (e.g. a custom source), so allow them all
                 return [];
             }
 
@@ -417,6 +438,32 @@ class Link extends Field implements FieldInterface
         }
 
         return $criteria;
+    }
+
+    /**
+     * Returns the sources Craft offers for a link type that allows all of them.
+     *
+     * @param BaseElementLinkType $linkType
+     * @return string[]
+     */
+    private static function _getAvailableSourceKeys(BaseElementLinkType $linkType): array
+    {
+        // Craft's Asset link type also leaves out volumes the current user can't view, which is all of them in a
+        // queue job, so only leave out the ones without URLs
+        if ($linkType instanceof AssetLinkType) {
+            $sources = [];
+
+            foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
+                if ($volume->getFs()->hasUrls) {
+                    $sources[] = "volume:$volume->uid";
+                }
+            }
+
+            return $sources;
+        }
+
+        // availableSourceKeys() is protected
+        return (fn() => $this->availableSourceKeys())->call($linkType);
     }
 
     /**
