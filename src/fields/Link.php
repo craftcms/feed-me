@@ -354,7 +354,15 @@ class Link extends Field implements FieldInterface
         if ($asset) {
             try {
                 $asset->setFieldValue($match, $identifier);
-                Craft::$app->getElements()->saveElement($asset, true, true, Hash::get($this->feed, 'updateSearchIndexes'));
+
+                if (!Craft::$app->getElements()->saveElement($asset, true, true, Hash::get($this->feed, 'updateSearchIndexes'))) {
+                    Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
+                        'handle' => $this->fieldHandle,
+                        'match' => $match,
+                        'id' => $assetId,
+                        'e' => Json::encode($asset->getErrors()),
+                    ]);
+                }
             } catch (Throwable $e) {
                 Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
                     'handle' => $this->fieldHandle,
