@@ -5,6 +5,8 @@ namespace craft\feedme\tests\Feature\Fields;
 use Craft;
 use craft\elements\Asset;
 use craft\elements\Entry;
+use craft\feedme\events\AssetFilenameEvent;
+use craft\feedme\fields\Assets;
 use craft\feedme\fields\Matrix;
 use craft\feedme\tests\Helpers\ElementFactory;
 use craft\fieldlayoutelements\CustomField;
@@ -17,6 +19,7 @@ use craft\models\FieldLayout;
 use craft\models\FieldLayoutTab;
 use craft\models\Volume;
 use ReflectionProperty;
+use yii\base\Event;
 
 beforeEach(function() {
     // Assets get their `alt` from a native sub-field and a caption from a custom one, so the
@@ -281,4 +284,38 @@ it('finds the blocks of a Matrix field with only images mapped, wrapped in their
     expect(captionOf($second))->toBe('First caption');
     expect(altOf($third))->toBe('Second alt');
     expect(captionOf($third))->toBe('Second caption');
+});
+
+it('gives each block its own filename from a delimited node outside the blocks', function() {
+    // Filenames are picked from the list by the block's index. Re-indexing each block to 0 for
+    // its sub-fields made every block pick the first filename.
+    $first = ElementFactory::createAsset($this->volume);
+    $second = ElementFactory::createAsset($this->volume);
+
+    $service = matrixWithImages([
+        'matrix/0/heading' => 'First heading',
+        'matrix/0/image' => (string)$first->id,
+        'matrix/1/heading' => 'Second heading',
+        'matrix/1/image' => (string)$second->id,
+        'filenames' => 'first.jpg-|-second.jpg',
+    ], 'matrix/alt', 'matrix/caption');
+    $service->fieldInfo['blocks']['block']['fields']['images']['options'] += [
+        'upload' => true,
+        'conflict' => Asset::SCENARIO_INDEX,
+        'filenameNode' => 'filenames',
+    ];
+
+    $filenames = [];
+    $handler = function(AssetFilenameEvent $event) use (&$filenames) {
+        $filenames[] = $event->filenames;
+    };
+    Event::on(Assets::class, Assets::EVENT_ASSET_FILENAME, $handler);
+
+    try {
+        $service->parseField();
+    } finally {
+        Event::off(Assets::class, Assets::EVENT_ASSET_FILENAME, $handler);
+    }
+
+    expect($filenames)->toBe([['first.jpg'], ['second.jpg']]);
 });
