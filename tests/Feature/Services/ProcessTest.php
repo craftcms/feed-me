@@ -3,6 +3,11 @@
 namespace craft\feedme\tests\Feature\Services;
 
 use Craft;
+use craft\commerce\elements\Product as ProductElement;
+use craft\commerce\elements\Variant as VariantElement;
+use craft\commerce\models\ProductType;
+use craft\commerce\models\ProductTypeSite;
+use craft\commerce\Plugin as Commerce;
 use craft\elements\Entry as EntryElement;
 use craft\enums\PropagationMethod;
 use craft\feedme\models\FeedModel;
@@ -293,6 +298,69 @@ it('uses the target site default status when adding a matched entry to a new sit
         // rolled back with the DB transaction.
         $sitesService->deleteSite($targetSite);
         // The deleted site is only soft-deleted until the transaction is rolled back.
+        setIsMultiSite(false);
+    }
+})->with([
+    'disabled by default' => [false],
+    'enabled by default' => [true],
+]);
+
+it('uses the target site default status when adding a matched product to a new site', function(bool $enabledByDefault) {
+    // Same as the entry test above, but for Commerce products (CommerceProduct::checkPropagation()).
+    $sitesService = Craft::$app->getSites();
+    $primarySite = $sitesService->getPrimarySite();
+    $targetSite = new Site([
+        'groupId' => $primarySite->groupId,
+        'name' => 'Target site',
+        'handle' => 'targetSite' . StringHelper::randomString(6),
+        'language' => 'en-US',
+        'hasUrls' => false,
+    ]);
+    $sitesService->saveSite($targetSite);
+    setIsMultiSite(true);
+
+    try {
+        $productType = new ProductType([
+            'name' => 'Test product type',
+            'handle' => 'productType' . StringHelper::randomString(6),
+            'propagationMethod' => PropagationMethod::Custom,
+        ]);
+        $productType->setSiteSettings([
+            $primarySite->id => new ProductTypeSite(['siteId' => $primarySite->id]),
+            $targetSite->id => new ProductTypeSite(['siteId' => $targetSite->id, 'enabledByDefault' => $enabledByDefault]),
+        ]);
+        Commerce::getInstance()->getProductTypes()->saveProductType($productType);
+        Plugin::$plugin->elements->getRegisteredElement(ProductElement::class)->element = null;
+
+        // Enabled, and only saved to the primary site
+        $product = new ProductElement([
+            'typeId' => $productType->id,
+            'siteId' => $primarySite->id,
+            'slug' => 'fixed-slug',
+            'title' => 'Original Title',
+        ]);
+        $product->setVariants([new VariantElement(['sku' => 'fixed-sku', 'basePrice' => 10])]);
+        $product->setEnabledForSite([$primarySite->id => true]);
+        Craft::$app->getElements()->saveElement($product);
+
+        // The feed doesn't map the status ("Don't import")
+        runFeed(makeProcessFeed([
+            'elementType' => ProductElement::class,
+            'elementGroup' => [ProductElement::class => $productType->id],
+            'siteId' => $targetSite->id,
+            'duplicateHandle' => ['add', 'update'],
+        ]), [
+            ['slug' => 'fixed-slug', 'title' => 'Original Title'],
+        ]);
+
+        $targetProduct = ProductElement::find()->status(null)->id($product->id)->siteId($targetSite->id)->one();
+        expect($targetProduct)->not->toBeNull();
+        expect($targetProduct->getEnabledForSite())->toBe($enabledByDefault);
+
+        $primaryProduct = ProductElement::find()->status(null)->id($product->id)->siteId($primarySite->id)->one();
+        expect($primaryProduct->getEnabledForSite())->toBeTrue();
+    } finally {
+        $sitesService->deleteSite($targetSite);
         setIsMultiSite(false);
     }
 })->with([

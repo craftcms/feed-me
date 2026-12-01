@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a bug where entries and Commerce products that were added to a feed’s target site weren’t getting that site’s default status. ([#1787](https://github.com/craftcms/feed-me/issues/1787), [#1788](https://github.com/craftcms/feed-me/pull/1788))
+
 ## 6.19.0 - 2026-11-25
 
 - Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
