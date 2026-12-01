@@ -334,12 +334,18 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
+        $allowedVolumeIds = self::_getVolumeIds($linkType) ?? Craft::$app->getVolumes()->getAllVolumeIds();
         $volumeUid = Hash::get($elementInfo, 'options.volume');
         $volume = $volumeUid ? Craft::$app->getVolumes()->getVolumeByUid($volumeUid) : null;
 
+        // The link type may no longer allow the volume chosen in the mapping
+        if ($volume && !in_array($volume->id, $allowedVolumeIds)) {
+            $volume = null;
+        }
+
         // Default to the first volume the link type allows
         if (!$volume) {
-            $volumeId = (self::_getVolumeIds($linkType) ?? Craft::$app->getVolumes()->getAllVolumeIds())[0] ?? null;
+            $volumeId = $allowedVolumeIds[0] ?? null;
             $volume = $volumeId ? Craft::$app->getVolumes()->getVolumeById($volumeId) : null;
         }
 

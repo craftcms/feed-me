@@ -431,3 +431,29 @@ it('only matches and uploads file kinds the link type allows', function() {
     expect($parsed)->toBeNull();
     expect(AssetElement::find()->volumeId($volume->id)->count())->toEqual(1);
 });
+
+it('doesn’t upload to a volume the link type no longer allows', function() {
+    $oldVolume = ElementFactory::createVolume();
+    $allowedVolume = ElementFactory::createVolume();
+
+    // The mapping still has the volume the link type used to allow
+    [$field, $elements] = assetLinkSetup($allowedVolume, 'title');
+    $elements['asset']['options']['volume'] = $oldVolume->uid;
+
+    $filename = 'brochure-' . StringHelper::randomString(6) . '.txt';
+    $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/' . $filename;
+    FileHelper::writeToFile($tempFile, 'brochure');
+
+    try {
+        $assetId = linkedElementId(linkService($field, $elements, [
+            'type' => 'asset',
+            'identifier' => 'Brochure',
+            'url' => 'https://example.com/' . $filename,
+        ])->parseField());
+    } finally {
+        @unlink($tempFile);
+    }
+
+    expect(AssetElement::find()->id($assetId)->one()?->volumeId)->toBe($allowedVolume->id);
+    expect(AssetElement::find()->volumeId($oldVolume->id)->count())->toEqual(0);
+});
