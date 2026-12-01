@@ -698,4 +698,36 @@ class AssetHelper
 
         return $folder;
     }
+
+    /**
+     * Returns the file kinds that a selection condition group or rule limits assets to.
+     *
+     * Craft 6 stores an Assets field’s or Asset link type’s allowed kinds as File Type rules in its selection condition.
+     *
+     * Kinds are intersected across an AND group’s rules and combined across an OR group’s, where any rule that
+     * doesn’t limit kinds leaves the whole OR group unlimited.
+     *
+     * @param object $component
+     * @return string[]|null The kinds, or `null` if it doesn’t limit them
+     */
+    public static function getConditionKinds(object $component): ?array
+    {
+        if (is_a($component, 'CraftCms\Cms\Asset\Conditions\FileTypeConditionRule')) {
+            return $component->getValues() ?: null;
+        }
+
+        if (!is_a($component, 'CraftCms\Cms\Condition\Contracts\ConditionGroupInterface')) {
+            return null;
+        }
+
+        $kinds = array_map(fn($rule) => self::getConditionKinds($rule), $component->getRules());
+
+        if (($component->operator->value ?? 'and') === 'or') {
+            return !$kinds || in_array(null, $kinds, true) ? null : array_values(array_unique(array_merge(...$kinds)));
+        }
+
+        $kinds = array_filter($kinds, fn($kind) => $kind !== null);
+
+        return $kinds ? array_values(array_intersect(...$kinds)) : null;
+    }
 }

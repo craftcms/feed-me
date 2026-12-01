@@ -262,4 +262,15 @@ class FeedMeVariable extends ServiceLocator
 
         return $matchAttributes;
     }
+
+    /**
+     * Returns a Link field's element link types (e.g. Asset, Entry), with the options for matching their elements.
+     *
+     * @param \craft\fields\Link $field
+     * @return array
+     */
+    public function getLinkElementTypes($field): array
+    {
+        return \craft\feedme\fields\Link::getElementLinkTypes($field);
+    }
 }

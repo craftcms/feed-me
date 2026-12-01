@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1789](https://github.com/craftcms/feed-me/pull/1789))
+
 ## 6.19.0 - 2026-11-25
 
 - Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
