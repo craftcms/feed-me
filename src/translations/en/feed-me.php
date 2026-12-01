@@ -301,6 +301,7 @@ return [
     '`{handle}` - Processed {name} [`#{id}`]({url}) sub-fields with content: `{content}`.' => '`{handle}` - Processed {name} [`#{id}`]({url}) sub-fields with content: `{content}`.',
     '`{handle}` - Tag `#{id}` added.' => '`{handle}` - Tag `#{id}` added.',
     '`{handle}` - Tag error: Could not create - `{e}`.' => '`{handle}` - Tag error: Could not create - `{e}`.',
+    '`{handle}` - Unable to move asset `#{id}` to `{path}`: `{e}`.' => '`{handle}` - Unable to move asset `#{id}` to `{path}`: `{e}`.',
     '`{handle}` - Unable to save sub-field: `{e}`.' => '`{handle}` - Unable to save sub-field: `{e}`.',
     '`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.' => '`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.',
     '`{handle}` - User `#{id}` added.' => '`{handle}` - User `#{id}` added.',

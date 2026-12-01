@@ -11,19 +11,24 @@ use craft\elements\Category as CategoryElement;
 use craft\elements\Entry as EntryElement;
 use craft\feedme\base\Field;
 use craft\feedme\base\FieldInterface;
+use craft\feedme\events\FeedProcessEvent;
 use craft\feedme\helpers\AssetHelper;
 use craft\feedme\helpers\DataHelper;
 use craft\feedme\helpers\FieldHelper;
 use craft\feedme\Plugin;
+use craft\feedme\services\Process;
 use craft\fields\Link as LinkField;
 use craft\fields\linktypes\Asset as AssetLinkType;
 use craft\fields\linktypes\BaseElementLinkType;
 use craft\helpers\Assets as AssetsHelper;
 use craft\helpers\Db;
+use craft\helpers\ElementHelper;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\models\Section;
 use Throwable;
+use WeakMap;
+use yii\base\Event;
 
 /**
  *
@@ -43,6 +48,12 @@ class Link extends Field implements FieldInterface
      * @var string
      */
     public static string $class = LinkField::class;
+
+    /**
+     * @var WeakMap|null Assets uploaded to the temporary upload folder, to move once the element being imported is saved
+     * @see _uploadLinkedAsset()
+     */
+    private static ?WeakMap $_assetsToMove = null;
 
     // Templates
     // =========================================================================
@@ -331,14 +342,28 @@ class Link extends Field implements FieldInterface
 
         // The folder path can be dynamic like an Assets field's upload location (e.g. `{slug}`), rendered against
         // the element being imported. The folder is created if it doesn't exist.
+        $folderPath = trim((string)Hash::get($elementInfo, 'options.folderPath'), '/');
         $folder = null;
+        $isTempFolder = false;
 
         if ($volume) {
             try {
-                [$folderPath, $folder] = AssetsHelper::resolveSubpath($volume, trim((string)Hash::get($elementInfo, 'options.folderPath'), '/'), $this->element);
-                $folder ??= Craft::$app->getAssets()->ensureFolderByFullPathAndVolume($folderPath, $volume);
+                $folder = self::_ensureFolder($volume, $folderPath, $this->element);
             } catch (InvalidSubpathException $e) {
-                Plugin::error('`{handle}` - Invalid folder path `{path}`.', ['handle' => $this->fieldHandle, 'path' => $e->subpath]);
+                // Like an Assets field's upload location: if the element is new, disabled, or a draft, the path
+                // probably uses something it doesn't have yet, like `{slug}` or `{id}`, so upload to the temporary
+                // upload folder, and move it once the element is saved
+                if (
+                    $this->element === null ||
+                    !$this->element->id ||
+                    !$this->element->enabled ||
+                    ElementHelper::isDraft($this->element)
+                ) {
+                    $folder = Craft::$app->getAssets()->getUserTemporaryUploadFolder();
+                    $isTempFolder = true;
+                } else {
+                    Plugin::error('`{handle}` - Invalid folder path `{path}`.', ['handle' => $this->fieldHandle, 'path' => $e->subpath]);
+                }
             }
         }
 
@@ -354,7 +379,8 @@ class Link extends Field implements FieldInterface
         // If the uploaded asset gets the field it's matched by, later imports find it by that, so always upload a new
         // file (renamed if the filename is taken) rather than reusing a file with the same name, which another
         // asset's identifier may be set on. Otherwise, reuse it, so the file isn't uploaded again on every import.
-        $conflict = $setsMatchField ? AssetElement::SCENARIO_CREATE : AssetElement::SCENARIO_INDEX;
+        // There's nothing to reuse in the temporary upload folder.
+        $conflict = $setsMatchField || $isTempFolder ? AssetElement::SCENARIO_CREATE : AssetElement::SCENARIO_INDEX;
         $assetIds = AssetHelper::fetchRemoteImage([$url], ['options' => ['conflict' => $conflict]], $this->feed, null, $this->element, $folder->id);
         $assetId = $assetIds[0] ?? null;
 
@@ -362,32 +388,147 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        $asset = $setsMatchField ? AssetElement::find()->id($assetId)->status(null)->one() : null;
+        $setMatchField = $setsMatchField ? ['match' => $match, 'identifier' => $identifier] : null;
 
-        // Set the field the asset is matched by, so it's found next time
-        if ($asset) {
-            try {
-                $asset->setFieldValue($match, $identifier);
-
-                if (!Craft::$app->getElements()->saveElement($asset, true, true, Hash::get($this->feed, 'updateSearchIndexes'))) {
-                    Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
-                        'handle' => $this->fieldHandle,
-                        'match' => $match,
-                        'id' => $assetId,
-                        'e' => Json::encode($asset->getErrors()),
-                    ]);
-                }
-            } catch (Throwable $e) {
-                Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
-                    'handle' => $this->fieldHandle,
-                    'match' => $match,
-                    'id' => $assetId,
-                    'e' => $e->getMessage(),
-                ]);
-            }
+        if ($isTempFolder) {
+            // Assets in the temporary upload folder have no volume, so no field layout to set the match field in
+            self::_moveWhenSaved($this->element, [
+                'assetId' => (int)$assetId,
+                'volumeId' => $volume->id,
+                'folderPath' => $folderPath,
+                'setMatchField' => $setMatchField,
+                'handle' => $this->fieldHandle,
+                'feed' => $this->feed,
+            ]);
+        } elseif ($setMatchField) {
+            self::_setMatchField((int)$assetId, $setMatchField['match'], $setMatchField['identifier'], $this->fieldHandle, $this->feed);
         }
 
         return (int)$assetId;
+    }
+
+    /**
+     * Returns the folder at a path in a volume, rendered against an element, creating it if it doesn't exist.
+     *
+     * @param mixed $volume
+     * @param string $folderPath
+     * @param mixed $element
+     * @return mixed
+     * @throws InvalidSubpathException if the path can't be rendered
+     */
+    private static function _ensureFolder($volume, string $folderPath, $element)
+    {
+        [$folderPath, $folder] = AssetsHelper::resolveSubpath($volume, $folderPath, $element);
+
+        return $folder ?? Craft::$app->getAssets()->ensureFolderByFullPathAndVolume($folderPath, $volume);
+    }
+
+    /**
+     * Sets the field an uploaded asset is matched by, so later imports find it.
+     *
+     * @param int $assetId
+     * @param string $match
+     * @param mixed $identifier
+     * @param string $handle
+     * @param mixed $feed
+     */
+    private static function _setMatchField(int $assetId, string $match, mixed $identifier, string $handle, $feed): void
+    {
+        $asset = AssetElement::find()->id($assetId)->status(null)->one();
+
+        if (!$asset) {
+            return;
+        }
+
+        try {
+            $asset->setFieldValue($match, $identifier);
+
+            if (!Craft::$app->getElements()->saveElement($asset, true, true, Hash::get($feed, 'updateSearchIndexes'))) {
+                Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
+                    'handle' => $handle,
+                    'match' => $match,
+                    'id' => $assetId,
+                    'e' => Json::encode($asset->getErrors()),
+                ]);
+            }
+        } catch (Throwable $e) {
+            Plugin::error('`{handle}` - Unable to set `{match}` on asset `#{id}`: `{e}`.', [
+                'handle' => $handle,
+                'match' => $match,
+                'id' => $assetId,
+                'e' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Moves an asset out of the temporary upload folder once the element being imported is saved, like an Assets field
+     * does with its assets.
+     *
+     * @param mixed $element
+     * @param array $move
+     */
+    private static function _moveWhenSaved($element, array $move): void
+    {
+        if (self::$_assetsToMove === null) {
+            // Keyed by the element, so moves for an element that wasn't saved are dropped along with it
+            self::$_assetsToMove = new WeakMap();
+
+            Event::on(Process::class, Process::EVENT_STEP_AFTER_ELEMENT_SAVE, function(FeedProcessEvent $event) {
+                if ($event->element && isset(self::$_assetsToMove[$event->element])) {
+                    $moves = self::$_assetsToMove[$event->element];
+                    unset(self::$_assetsToMove[$event->element]);
+
+                    foreach ($moves as $move) {
+                        self::_moveTempAsset($event->element, $move);
+                    }
+                }
+            });
+        }
+
+        $moves = self::$_assetsToMove[$element] ?? [];
+        $moves[] = $move;
+        self::$_assetsToMove[$element] = $moves;
+    }
+
+    /**
+     * Moves an asset from the temporary upload folder to its folder, now that the element it was uploaded for is saved.
+     *
+     * @param mixed $element
+     * @param array $move
+     */
+    private static function _moveTempAsset($element, array $move): void
+    {
+        $asset = AssetElement::find()->id($move['assetId'])->status(null)->one();
+        $volume = Craft::$app->getVolumes()->getVolumeById($move['volumeId']);
+
+        if (!$asset || !$volume) {
+            return;
+        }
+
+        try {
+            $folder = self::_ensureFolder($volume, $move['folderPath'], $element);
+            // Keep both files if the filename is taken, as an Assets field does
+            $asset->avoidFilenameConflicts = true;
+            $error = Craft::$app->getAssets()->moveAsset($asset, $folder) ? null : Json::encode($asset->getErrors());
+        } catch (Throwable $e) {
+            $error = $e->getMessage();
+        }
+
+        if ($error !== null) {
+            Plugin::error('`{handle}` - Unable to move asset `#{id}` to `{path}`: `{e}`.', [
+                'handle' => $move['handle'],
+                'id' => $asset->id,
+                'path' => $move['folderPath'],
+                'e' => $error,
+            ]);
+
+            return;
+        }
+
+        if ($move['setMatchField']) {
+            self::_setMatchField($asset->id, $move['setMatchField']['match'], $move['setMatchField']['identifier'], $move['handle'], $move['feed']);
+        }
     }
 
     /**

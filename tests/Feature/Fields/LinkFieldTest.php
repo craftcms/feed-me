@@ -6,21 +6,34 @@ use Craft;
 use craft\elements\Asset as AssetElement;
 use craft\elements\ContentBlock as ContentBlockElement;
 use craft\elements\Entry as EntryElement;
+use craft\feedme\events\FeedProcessEvent;
 use craft\feedme\fields\ContentBlock;
 use craft\feedme\fields\Link;
+use craft\feedme\models\FeedModel;
+use craft\feedme\Plugin;
+use craft\feedme\services\Process;
 use craft\feedme\tests\Helpers\ElementFactory;
 use craft\feedme\tests\Helpers\FieldServiceFactory;
 use craft\fieldlayoutelements\CustomField;
+use craft\fieldlayoutelements\entries\EntryTitleField;
 use craft\fields\ContentBlock as ContentBlockField;
 use craft\fields\Link as LinkField;
+use craft\fields\Matrix as MatrixField;
 use craft\fields\PlainText;
 use craft\helpers\FileHelper;
 use craft\helpers\StringHelper;
+use craft\models\EntryType;
 use craft\models\FieldLayout;
 use craft\models\FieldLayoutTab;
 use craft\models\Section_SiteSettings;
 use craft\models\Site;
 use craft\models\Volume;
+
+beforeEach(function() {
+    // Assets::getUserTemporaryUploadFolder() caches the folder in memory, but its row is rolled back
+    // with each test's transaction
+    (fn() => $this->_userTempFolders = [])->call(Craft::$app->getAssets());
+});
 
 /**
  * Returns a Link field service with `type` mapped to the `type` node, and the given element mappings.
@@ -215,4 +228,181 @@ it('reuses a file with the same filename when the match field can’t be set on 
 
     expect(linkedElementId(linkService($field, $elements, $feedData)->parseField()))->toBe($existing->id);
     expect(AssetElement::find()->volumeId($volume->id)->count())->toEqual(1);
+});
+
+it('uploads to the temporary upload folder for a new element, and moves the asset once it’s saved', function() {
+    // A dynamic folder path like `{slug}` can't be rendered for a new element whose slug is only
+    // generated when it's saved, so linked assets weren't uploaded on its first import.
+    $importedId = new PlainText(['name' => 'Imported ID', 'handle' => 'importedId' . StringHelper::randomString(6)]);
+    Craft::$app->getFields()->saveField($importedId);
+
+    $layout = new FieldLayout(['type' => AssetElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($importedId)]);
+    $layout->setTabs([$tab]);
+    $volume = ElementFactory::createVolume(['fieldLayout' => $layout]);
+
+    $section = ElementFactory::createSection();
+    $entry = new EntryElement([
+        'sectionId' => $section->id,
+        'typeId' => $section->getEntryTypes()[0]->id,
+        'title' => 'Summer Festival',
+    ]);
+
+    $filename = 'program-' . StringHelper::randomString(6) . '.txt';
+    $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/' . $filename;
+    FileHelper::writeToFile($tempFile, 'program');
+
+    [$field, $elements] = assetLinkSetup($volume, $importedId->handle);
+    $elements['asset']['options']['folderPath'] = 'downloads/{slug}';
+    $service = linkService($field, $elements, ['type' => 'asset', 'identifier' => '300', 'url' => 'https://example.com/' . $filename]);
+    $service->element = $entry;
+
+    try {
+        $assetId = linkedElementId($service->parseField());
+    } finally {
+        @unlink($tempFile);
+    }
+
+    expect($assetId)->not->toBeNull();
+    expect(AssetElement::find()->id($assetId)->one()->volumeId)->toBeNull();
+
+    // What Process::processFeed() does once the element is saved
+    Craft::$app->getElements()->saveElement($entry);
+    Plugin::$plugin->getProcess()->trigger(Process::EVENT_STEP_AFTER_ELEMENT_SAVE, new FeedProcessEvent([
+        'feed' => $service->feed + ['elementType' => EntryElement::class],
+        'element' => $entry,
+    ]));
+
+    $asset = AssetElement::find()->id($assetId)->one();
+    expect($asset->volumeId)->toBe($volume->id);
+    expect($asset->getFolder()->path)->toBe('downloads/summer-festival/');
+    expect($asset->getFieldValue($importedId->handle))->toBe('300');
+});
+
+it('doesn’t upload when the folder path can’t be rendered for an existing element', function() {
+    $volume = ElementFactory::createVolume();
+    $entry = ElementFactory::createEntry();
+
+    [$field, $elements] = assetLinkSetup($volume, 'title');
+    $elements['asset']['options']['folderPath'] = 'downloads/{notAnAttribute}';
+    $service = linkService($field, $elements, ['type' => 'asset', 'identifier' => 'Missing', 'url' => 'https://example.com/missing.txt']);
+    $service->element = $entry;
+
+    expect($service->parseField())->toBeNull();
+    expect(AssetElement::find()->volumeId(':empty:')->filename('missing.txt')->exists())->toBeFalse();
+});
+
+it('moves assets uploaded for a Link field in a Matrix field once the new owner is saved', function() {
+    // Link fields in Matrix fields are parsed against the owner element, so the assets are moved
+    // once Feed Me saves the owner.
+    $fieldsService = Craft::$app->getFields();
+    $importedId = new PlainText(['name' => 'Imported ID', 'handle' => 'importedId' . StringHelper::randomString(6)]);
+    $fieldsService->saveField($importedId);
+
+    $assetLayout = new FieldLayout(['type' => AssetElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $assetLayout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($importedId)]);
+    $assetLayout->setTabs([$tab]);
+    $volume = ElementFactory::createVolume(['fieldLayout' => $assetLayout]);
+
+    [$linkField, $elements] = assetLinkSetup($volume, $importedId->handle);
+    $linkField->name = 'Button';
+    $linkField->handle = 'button' . StringHelper::randomString(6);
+    $fieldsService->saveField($linkField);
+    $elements['asset']['node'] = 'blocks/fileId';
+    $elements['asset']['url']['node'] = 'blocks/fileUrl';
+    $elements['asset']['options']['folderPath'] = 'downloads/{slug}';
+
+    $blockType = new EntryType(['name' => 'Block', 'handle' => 'block' . StringHelper::randomString(6), 'hasTitleField' => false, 'titleFormat' => 'Block']);
+    $blockLayout = new FieldLayout(['type' => EntryElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $blockLayout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($linkField)]);
+    $blockLayout->setTabs([$tab]);
+    $blockType->setFieldLayout($blockLayout);
+    Craft::$app->getEntries()->saveEntryType($blockType);
+
+    $matrixField = new MatrixField(['name' => 'Blocks', 'handle' => 'blocks' . StringHelper::randomString(6)]);
+    $matrixField->setEntryTypes([$blockType]);
+    $fieldsService->saveField($matrixField);
+
+    $section = ElementFactory::createSection();
+    $entryType = $section->getEntryTypes()[0];
+    $entryType->getFieldLayout()->getTabs()[0]->setElements([new EntryTitleField(), new CustomField($matrixField)]);
+    Craft::$app->getEntries()->saveEntryType($entryType);
+
+    $files = ['handbook-' . StringHelper::randomString(6) . '.txt', 'map-' . StringHelper::randomString(6) . '.txt'];
+    $tempPath = Craft::$app->getPath()->getTempPath() . '/feedme/';
+    foreach ($files as $filename) {
+        FileHelper::writeToFile($tempPath . $filename, $filename);
+    }
+
+    $feed = new FeedModel([
+        'name' => 'Link test feed',
+        'feedUrl' => 'https://example.com/feed.json',
+        'feedType' => 'json',
+        'elementType' => EntryElement::class,
+        'elementGroup' => [EntryElement::class => ['section' => $section->id, 'entryType' => $entryType->id]],
+        'passkey' => 'test',
+        'fieldMapping' => [
+            'title' => ['attribute' => true, 'node' => 'title', 'default' => ''],
+            $matrixField->handle => [
+                'field' => MatrixField::class,
+                'blocks' => [
+                    $blockType->handle => [
+                        'fields' => [
+                            $linkField->handle => [
+                                'field' => LinkField::class,
+                                'fields' => ['type' => ['node' => 'blocks/type']],
+                                'elements' => $elements,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+        'fieldUnique' => ['title' => 1],
+        'duplicateHandle' => ['add'],
+        'updateSearchIndexes' => true,
+    ]);
+
+    $rows = [[
+        'title' => 'Summer Festival',
+        'blocks/0/type' => 'asset',
+        'blocks/0/fileId' => '401',
+        'blocks/0/fileUrl' => 'https://example.com/' . $files[0],
+        'blocks/1/type' => 'asset',
+        'blocks/1/fileId' => '402',
+        'blocks/1/fileUrl' => 'https://example.com/' . $files[1],
+    ]];
+
+    $process = Plugin::$plugin->getProcess();
+    $processedElementIds = [];
+
+    try {
+        $process->beforeProcessFeed($feed, $rows);
+        $settings = $process->getFeedSettings($feed, $rows);
+        $process->processFeed(0, $settings, $processedElementIds, $rows[0]);
+        $process->afterProcessFeed($settings, $feed, $processedElementIds);
+    } finally {
+        foreach ($files as $filename) {
+            @unlink($tempPath . $filename);
+        }
+    }
+
+    $owner = EntryElement::find()->sectionId($section->id)->slug('summer-festival')->status(null)->one();
+    $blocks = $owner->getFieldValue($matrixField->handle)->status(null)->all();
+    expect($blocks)->toHaveCount(2);
+
+    foreach ($blocks as $i => $block) {
+        $link = $block->getFieldValue($linkField->handle);
+        expect($link)->not->toBeNull();
+
+        // Fetch the asset again, since link types cache the elements they've fetched
+        $asset = AssetElement::find()->id($link->getElement()->id)->status(null)->one();
+        expect($asset->volumeId)->toBe($volume->id);
+        expect($asset->getFolder()->path)->toBe('downloads/summer-festival/');
+        expect($asset->getFilename())->toBe($files[$i]);
+        expect($asset->getFieldValue($importedId->handle))->toBe((string)(401 + $i));
+    }
 });
