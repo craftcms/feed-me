@@ -194,17 +194,21 @@ class Link extends Field implements FieldInterface
         }
 
         $identifier = DataHelper::fetchValue($this->feedData, $elementInfo, $this->feed);
-        $elementName = self::_elementType($linkType)::lowerDisplayName();
+        $elementType = self::_elementType($linkType);
+        $elementName = $elementType::lowerDisplayName();
+        $siteId = (int)(Hash::get($this->feed, 'siteId') ?: Craft::$app->getSites()->getCurrentSite()->id);
 
         if ($identifier !== null && $identifier !== '' && is_scalar($identifier)) {
-            $elementId = $this->_findLinkedElementId($linkType, $identifier, $elementInfo);
+            $elementId = $this->_findLinkedElementId($linkType, $identifier, $elementInfo, $siteId);
 
             if (!$elementId && $linkType instanceof AssetLinkType && Hash::get($elementInfo, 'options.upload')) {
                 $elementId = $this->_uploadLinkedAsset($linkType, $identifier, $elementInfo);
             }
 
             if ($elementId) {
-                $preppedData['value'] = $elementId;
+                // Link to the element on the site it was found on. Given a bare ID, Craft would use the current site,
+                // which is the primary site during an import.
+                $preppedData['value'] = sprintf('{%s:%s@%s:url}', $elementType::refHandle(), $elementId, $siteId);
 
                 return $preppedData;
             }
@@ -238,9 +242,10 @@ class Link extends Field implements FieldInterface
      * @param BaseElementLinkType $linkType
      * @param mixed $identifier
      * @param array $elementInfo
+     * @param int $siteId
      * @return int|null
      */
-    private function _findLinkedElementId(BaseElementLinkType $linkType, mixed $identifier, array $elementInfo): ?int
+    private function _findLinkedElementId(BaseElementLinkType $linkType, mixed $identifier, array $elementInfo, int $siteId): ?int
     {
         $elementType = self::_elementType($linkType);
         $match = Hash::get($elementInfo, 'options.match') ?: 'id';
@@ -261,7 +266,7 @@ class Link extends Field implements FieldInterface
         }
 
         if (Craft::$app->getIsMultiSite()) {
-            $criteria['siteId'] = Hash::get($this->feed, 'siteId') ?: Craft::$app->getSites()->getCurrentSite()->id;
+            $criteria['siteId'] = $siteId;
         }
 
         $query = $elementType::find();
