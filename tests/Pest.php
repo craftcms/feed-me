@@ -12,18 +12,8 @@ use Dotenv\Dotenv;
 use Dotenv\Repository\Adapter\PutenvAdapter;
 use Dotenv\Repository\RepositoryBuilder;
 
-// Ignore CRAFT_DB_* variables from the environment (DDEV sets them to the
-// project's real database), so the tests only use the DB from tests/_craft/.env.
-foreach (array_keys(getenv()) as $name) {
-    if (str_starts_with($name, 'CRAFT_DB_')) {
-        putenv($name);
-        unset($_ENV[$name], $_SERVER[$name]);
-    }
-}
-
 $envRepository = RepositoryBuilder::createWithDefaultAdapters()
     ->addAdapter(PutenvAdapter::class)
-    ->immutable()
     ->make();
 
 Dotenv::create($envRepository, __DIR__ . '/_craft', '.env')->safeLoad();
