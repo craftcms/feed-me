@@ -16,7 +16,14 @@ $envRepository = RepositoryBuilder::createWithDefaultAdapters()
     ->addAdapter(PutenvAdapter::class)
     ->make();
 
-Dotenv::create($envRepository, __DIR__ . '/_craft', '.env')->safeLoad();
+// The tests wipe the database they connect to, so refuse to start unless tests/_craft/.env sets
+// it. Otherwise DDEV's CRAFT_DB_* vars, which point at the project's main database, would be used.
+$testEnv = Dotenv::create($envRepository, __DIR__ . '/_craft', '.env')->load();
+foreach (['CRAFT_DB_DRIVER', 'CRAFT_DB_SERVER', 'CRAFT_DB_DATABASE'] as $name) {
+    if (empty($testEnv[$name])) {
+        throw new RuntimeException("tests/_craft/.env must set $name. See tests/_craft/.env.example.mysql.");
+    }
+}
 
 ini_set('date.timezone', 'UTC');
 date_default_timezone_set('UTC');
