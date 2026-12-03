@@ -13,12 +13,14 @@ use craft\enums\CmsEdition;
 use craft\feedme\tests\Helpers\ElementFactory;
 use craft\helpers\App;
 use craft\helpers\ArrayHelper;
+use craft\helpers\Db as DbHelper;
 use craft\migrations\Install;
 use craft\models\Site;
 use craft\services\Config;
 use craft\test\TestSetup;
 use craft\web\Application;
 use PHPUnit\Framework\TestCase as BaseTestCase;
+use yii\base\Event;
 use yii\db\Transaction;
 
 /**
@@ -47,6 +49,8 @@ class TestCase extends BaseTestCase
             return;
         }
 
+        self::resetAppState();
+
         // Wipe the DB before booting Craft - otherwise the app loads the previous run's installed
         // plugins on init, and installPlugin() below would think Feed Me is already installed.
         /** @var Connection $db */
@@ -57,8 +61,6 @@ class TestCase extends BaseTestCase
         ));
         TestSetup::cleanseDb($db);
         $db->close();
-
-        self::resetAppState();
 
         /** @var Application $app */
         $app = Craft::createObject(self::createTestCraftObjectConfig());
@@ -168,10 +170,20 @@ class TestCase extends BaseTestCase
      * `craft\test\CraftConnector::resetApplication()` does. In particular, `Sites::setCurrentSite()`
      * sets `$_SERVER['CRAFT_SITE']`, which the next app's request then tries to resolve - before
      * the site exists, if the DB was just cleansed.
+     *
+     * Also removes class-level event handlers, like `craft\test\TestSetup::tearDownCraft()` does.
+     * The previous app's plugin registered them, and they'd otherwise keep running against the new
+     * app, before the plugin exists in it.
+     *
+     * Also clears the DB connection `craft\helpers\Db` caches statically. Otherwise Craft keeps
+     * writing through the previous app's connection (e.g. `elements_owners` upserts), which then
+     * waits forever on the row locks held by the test's transaction on the new app's connection.
      */
     public static function resetAppState(): void
     {
+        DbHelper::reset();
         unset($_SERVER['CRAFT_SITE'], $_SERVER['CRAFT_SITE_UPPER']);
+        Event::offAll();
     }
 
     protected static function createConfigService(): Config
