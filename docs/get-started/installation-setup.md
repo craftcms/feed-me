@@ -30,3 +30,9 @@ You can also add the package to your project using Composer.
     ```bash
     php craft plugin/install feed-me
     ```
+
+### Permissions
+
+::: warning
+Feed Me is meant to primarily be a developer tool. The **Access Feed Me** permission lets a user create, edit, and run feeds that can create or change any supported element, including users. User feeds can set passwords, user groups, status, and admin rights. Only grant this permission to people you'd trust as administrators.
+:::
