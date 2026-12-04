@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed an error that occurred when an element’s sub-field was mapped to a node that wasn’t in the feed. ([#1799](https://github.com/craftcms/feed-me/pull/1799))
+- Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
+- Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
 - Fixed a bug where entries and Commerce products that were added to a feed’s target site weren’t getting that site’s default status. ([#1787](https://github.com/craftcms/feed-me/issues/1787), [#1788](https://github.com/craftcms/feed-me/pull/1788))
 
 ## 6.19.0 - 2026-11-25

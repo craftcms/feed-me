@@ -18,6 +18,11 @@ use craft\helpers\ArrayHelper;
  */
 class Matrix extends Field implements FieldInterface
 {
+    /**
+     * Matches the block index of a node path: its first numeric segment after the first one.
+     */
+    private const BLOCK_INDEX_PATTERN = '/^(.+?\/)(\d+)(\/|$)/';
+
     // Properties
     // =========================================================================
 
@@ -96,9 +101,16 @@ class Matrix extends Field implements FieldInterface
                 // Swap out the node-path stored in the field-mapping info, because
                 // it'll be generic MatrixBlock/Images not MatrixBlock/0/Images/0 like we need
                 $subFieldInfo['node'] = $nodePath;
+                $subFeedData = $this->feedData;
+
+                // Element sub-fields (e.g. an asset's caption) are looked up by the block's index, so give
+                // the field only this block's data, re-indexed to match
+                if (Hash::get($subFieldInfo, 'fields') || Hash::get($subFieldInfo, 'nativeFields')) {
+                    [$subFeedData, $subFieldInfo['node']] = $this->_getBlockFeedData($nodePath);
+                }
 
                 // Parse each field via their own fieldtype service
-                $parsedValue = $this->_parseSubField($this->feedData, $subFieldHandle, $subFieldInfo, $blockHandle);
+                $parsedValue = $this->_parseSubField($subFeedData, $subFieldHandle, $subFieldInfo, $blockHandle);
 
                 // Finish up with the content, also sort out cases where there's array content
                 if (isset($fieldData[$key]) && is_array($fieldData[$key])) {
@@ -236,7 +248,7 @@ class Matrix extends Field implements FieldInterface
             // if all the fields are empty and setEmptyValues is off and there's no title or slug being set, ignore the block
             if (
                 !empty(array_filter(
-                    $blockData['fields'],
+                    $blockData['fields'] ?? [],
                     fn($value) => (
                         (is_string($value) && !empty($value)) ||
                         (is_array($value) && !empty(array_filter($value))) ||
@@ -259,6 +271,74 @@ class Matrix extends Field implements FieldInterface
     // =========================================================================
 
     /**
+     * Returns the feed data for the block a node path belongs to, with the block re-indexed as the first item,
+     * along with the node path re-indexed to match.
+     *
+     * Element fields resolve their sub-field values (e.g. an asset's caption) by the first index in the node path,
+     * e.g. 3 for `MatrixBlock/3/Images/0/url`, but the sub-field values are fetched from every block that has
+     * them, so the index only lines up when every block has the same type. Limiting the data to the one block
+     * keeps them in step.
+     *
+     * Data without an index (e.g. a sub-field mapped alongside the element field rather than within it, or to a
+     * node outside the Matrix field) isn't tied to any one block, so every block gets it. The exception is a delimited
+     * list, which is picked from by the block's index, so the earlier blocks' values are dropped.
+     *
+     * @param string $nodePath
+     * @return array
+     */
+    private function _getBlockFeedData(string $nodePath): array
+    {
+        $blockIndex = $this->_getBlockIndex($nodePath) ?? 0;
+        $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
+        $blockData = [];
+
+        foreach ($this->feedData as $path => $value) {
+            $pathIndex = $this->_getBlockIndex($path);
+
+            if ($pathIndex === $blockIndex) {
+                $blockData[$this->_resetBlockIndex($path)] = $value;
+            } elseif ($pathIndex === null) {
+                // The block is now the first one, so its value must be the first in a delimited list too
+                if ($blockIndex > 0 && is_string($value) && str_contains($value, $delimiter)) {
+                    $values = array_slice(explode($delimiter, $value), $blockIndex);
+
+                    if (!$values) {
+                        continue;
+                    }
+
+                    $value = implode($delimiter, $values);
+                }
+
+                $blockData[$path] = $value;
+            }
+        }
+
+        return [$blockData, $this->_resetBlockIndex($nodePath)];
+    }
+
+    /**
+     * Returns the block index of a node path: its first numeric segment after the first, or null if there isn't one.
+     *
+     * @param string $nodePath
+     * @return int|null
+     */
+    private function _getBlockIndex(string $nodePath): ?int
+    {
+        return preg_match(self::BLOCK_INDEX_PATTERN, $nodePath, $matches) ? (int)$matches[2] : null;
+    }
+
+    /**
+     * Sets the block index of a node path to 0.
+     *
+     * @param string $nodePath
+     * @return string
+     */
+    private function _resetBlockIndex(string $nodePath): string
+    {
+        return preg_replace(self::BLOCK_INDEX_PATTERN, '${1}0$3', $nodePath, 1);
+    }
+
+    /**
      * Get block's key
      *
      * @param array $nodePathSegments
@@ -268,17 +348,7 @@ class Matrix extends Field implements FieldInterface
      */
     private function _getBlockKey(array $nodePathSegments, string $blockHandle, string $fieldHandle): string
     {
-        // keep iterating through the $nodePathSegments until we
-        // either reach a numeric value - use it, or the end of the array in which case we want to use zero
-        $blockIndex = Hash::get($nodePathSegments, 1);
-        if (!is_numeric($blockIndex)) {
-            $nodePathSegments = array_slice($nodePathSegments, 1);
-            if (count($nodePathSegments) > 1) {
-                return $this->_getBlockKey($nodePathSegments, $blockHandle, $fieldHandle);
-            } else {
-                $blockIndex = 0;
-            }
-        }
+        $blockIndex = $this->_getBlockIndex(implode('/', $nodePathSegments)) ?? 0;
 
         return $blockIndex . '.' . $blockHandle . '.' . $fieldHandle;
     }

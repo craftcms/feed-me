@@ -233,7 +233,7 @@ return [
     'Select the folder name this asset will be uploaded into.' => 'Бул ресурс жүктөлө турган папканы тандаңыз.',
     'Select the groups this user should be assigned to.' => 'Бул колдонуучу дайындала турган топторду тандаңыз.',
     'Set Empty Values' => 'Бош маанилерди коюу',
-    'Set a unique identifier to match against existing elements' => 'Бар болгон элементтер менен салыштыруу үчүн уникалдуу идентификаторду коюңуз',
+    'Set a unique identifier to match against existing elements' => 'Учурдагы элементтер менен салыштыруу үчүн уникалдуу идентификаторду коюңуз',
     'Show detail' => 'Чоо-жайын көрсөтүү',
     'Show logs for:' => 'Журналдарды көрсөтүү:',
     'Skipped due to an existing element found, and elements are set to add only.' => 'Өткөрүп жиберилди: бар болгон элемент табылды, ал эми элементтер кошууга гана жөндөлгөн.',
