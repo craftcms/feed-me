@@ -195,7 +195,8 @@ abstract class Field extends Component
                 // Because we're dealing with an element which always has array content, we need to fetch our content
                 // in the same way, as it'll be parsed as an array, despite the actual values being likely a single value
                 // Even if it's an array of one size (importing one element), that's fine!
-                $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo);
+                // There may be no data for it at all, e.g. when a Matrix block doesn't have the node
+                $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo) ?? [];
 
                 // Arrayed content doesn't provide defaults because it's unable to determine how many items it _should_ return
                 // This also checks if there was any data that corresponds on the same array index/level as our element
