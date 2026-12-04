@@ -262,8 +262,11 @@ class CommerceProduct extends Element
 
             // Give the product a status for the import's target site
             // (This is how the `custom` propagation method knows which sites the product should support.)
+            // Use the product type's default status for that site, like setModel() does for new products,
+            // rather than the status of whichever site the product was found on.
             $siteStatuses = ElementHelper::siteStatusesForElement($existingElement);
-            $siteStatuses[$targetSiteId] = $existingElement->getEnabledForSite();
+            $siteSettings = $existingElement->getType()->getSiteSettings()[$targetSiteId] ?? null;
+            $siteStatuses[$targetSiteId] = $siteSettings?->enabledByDefault ?? $existingElement->getEnabledForSite();
             $existingElement->setEnabledForSite($siteStatuses);
 
             // Propagate the product, and swap it with the propagated copy
