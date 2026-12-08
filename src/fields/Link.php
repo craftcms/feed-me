@@ -645,6 +645,11 @@ class Link extends Field implements FieldInterface
 
             $id = Db::idByUid($table, $uid);
 
+            // Like Craft's Asset link type, skip volumes without URLs, even if they're selected
+            if ($id && $sourceKind === 'volume' && !self::_volumeHasUrls(Craft::$app->getVolumes()->getVolumeById($id))) {
+                continue;
+            }
+
             if ($id) {
                 $ids[] = $id;
             }
@@ -667,8 +672,7 @@ class Link extends Field implements FieldInterface
             $sources = [];
 
             foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
-                // Craft 6 volumes have URLs themselves, rather than their filesystems
-                if (method_exists($volume, 'sourceHasUrls') ? $volume->sourceHasUrls() : $volume->getFs()->hasUrls) {
+                if (self::_volumeHasUrls($volume)) {
                     $sources[] = "volume:$volume->uid";
                 }
             }
@@ -678,6 +682,18 @@ class Link extends Field implements FieldInterface
 
         // availableSourceKeys() is protected
         return (fn() => $this->availableSourceKeys())->call($linkType);
+    }
+
+    /**
+     * Returns whether a volume's assets have URLs.
+     *
+     * @param mixed $volume
+     * @return bool
+     */
+    private static function _volumeHasUrls($volume): bool
+    {
+        // Craft 6 volumes have URLs themselves, rather than their filesystems
+        return (bool)(method_exists($volume, 'sourceHasUrls') ? $volume->sourceHasUrls() : $volume->getFs()->hasUrls);
     }
 
     /**

@@ -68,6 +68,20 @@ function linkedElementId(?array $parsed): ?int
 }
 
 /**
+ * Returns a volume whose assets have URLs, which Asset link types require.
+ */
+function volumeWithUrls(array $attributes = []): Volume
+{
+    $volume = ElementFactory::createVolume($attributes);
+    $fs = $volume->getFs();
+    $fs->hasUrls = true;
+    $fs->url = 'https://example.com/files/';
+    Craft::$app->getFs()->saveFilesystem($fs);
+
+    return $volume;
+}
+
+/**
  * Returns a Link field allowing assets in the given volume, matched by `$match` and uploaded from the `url` node.
  */
 function assetLinkSetup(Volume $volume, string $match): array
@@ -187,7 +201,7 @@ it('sets the match field of an uploaded asset on the feed’s site', function() 
         $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
         $tab->setElements([new CustomField($importedId)]);
         $layout->setTabs([$tab]);
-        $volume = ElementFactory::createVolume(['fieldLayout' => $layout]);
+        $volume = volumeWithUrls(['fieldLayout' => $layout]);
 
         $filename = 'brochure-' . StringHelper::randomString(6) . '.txt';
         $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/' . $filename;
@@ -327,7 +341,7 @@ it('uploads a new file rather than taking over an asset with the same filename',
     $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
     $tab->setElements([new CustomField($importedId)]);
     $layout->setTabs([$tab]);
-    $volume = ElementFactory::createVolume(['fieldLayout' => $layout]);
+    $volume = volumeWithUrls(['fieldLayout' => $layout]);
 
     $existing = ElementFactory::createAsset($volume, [
         'filename' => 'brochure.txt',
@@ -367,7 +381,7 @@ it('uploads a new file rather than taking over an asset with the same filename',
 it('reuses a file with the same filename when the match field can’t be set on the upload', function() {
     // Without a field to identify the uploaded asset by, uploading a new file would add another
     // copy on every import, so the existing file is linked instead.
-    $volume = ElementFactory::createVolume();
+    $volume = volumeWithUrls();
     $existing = ElementFactory::createAsset($volume);
 
     [$field, $elements] = assetLinkSetup($volume, 'title');
@@ -387,7 +401,7 @@ it('uploads to the temporary upload folder for a new element, and moves the asse
     $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
     $tab->setElements([new CustomField($importedId)]);
     $layout->setTabs([$tab]);
-    $volume = ElementFactory::createVolume(['fieldLayout' => $layout]);
+    $volume = volumeWithUrls(['fieldLayout' => $layout]);
 
     $section = ElementFactory::createSection();
     $entry = new EntryElement([
@@ -428,7 +442,7 @@ it('uploads to the temporary upload folder for a new element, and moves the asse
 });
 
 it('doesn’t upload when the folder path can’t be rendered for an existing element', function() {
-    $volume = ElementFactory::createVolume();
+    $volume = volumeWithUrls();
     $entry = ElementFactory::createEntry();
 
     [$field, $elements] = assetLinkSetup($volume, 'title');
@@ -451,7 +465,7 @@ it('moves assets uploaded for a Link field in a Matrix field once the new owner 
     $tab = new FieldLayoutTab(['layout' => $assetLayout, 'name' => 'Content']);
     $tab->setElements([new CustomField($importedId)]);
     $assetLayout->setTabs([$tab]);
-    $volume = ElementFactory::createVolume(['fieldLayout' => $assetLayout]);
+    $volume = volumeWithUrls(['fieldLayout' => $assetLayout]);
 
     [$linkField, $elements] = assetLinkSetup($volume, $importedId->handle);
     $linkField->name = 'Button';
@@ -555,7 +569,7 @@ it('moves assets uploaded for a Link field in a Matrix field once the new owner 
 });
 
 it('only matches and uploads file kinds the link type allows', function() {
-    $volume = ElementFactory::createVolume();
+    $volume = volumeWithUrls();
     $text = ElementFactory::createAsset($volume);
 
     $field = new LinkField([
@@ -580,8 +594,8 @@ it('only matches and uploads file kinds the link type allows', function() {
 });
 
 it('doesn’t upload to a volume the link type no longer allows', function() {
-    $oldVolume = ElementFactory::createVolume();
-    $allowedVolume = ElementFactory::createVolume();
+    $oldVolume = volumeWithUrls();
+    $allowedVolume = volumeWithUrls();
 
     // The mapping still has the volume the link type used to allow
     [$field, $elements] = assetLinkSetup($allowedVolume, 'title');
@@ -606,7 +620,7 @@ it('doesn’t upload to a volume the link type no longer allows', function() {
 });
 
 it('doesn’t match or upload when none of the link type’s sources exist', function() {
-    $volume = ElementFactory::createVolume();
+    $volume = volumeWithUrls();
     $asset = ElementFactory::createAsset($volume);
 
     // The link type's only volume has been deleted
@@ -615,6 +629,22 @@ it('doesn’t match or upload when none of the link type’s sources exist', fun
         'types' => ['url', 'asset'],
         'typeSettings' => ['asset' => ['sources' => ['volume:' . StringHelper::UUID()]]],
     ]);
+
+    $parsed = linkService($field, $elements, [
+        'type' => 'asset',
+        'identifier' => $asset->getFilename(),
+        'url' => 'https://example.com/' . $asset->getFilename(),
+    ])->parseField();
+
+    expect($parsed)->toBeNull();
+    expect(AssetElement::find()->count())->toEqual(1);
+});
+
+it('doesn’t match or upload in a selected volume without URLs', function() {
+    // Craft's Asset link type only offers volumes with URLs, but a selected volume could lose them
+    $volume = ElementFactory::createVolume();
+    $asset = ElementFactory::createAsset($volume);
+    [$field, $elements] = assetLinkSetup($volume, 'filename');
 
     $parsed = linkService($field, $elements, [
         'type' => 'asset',
