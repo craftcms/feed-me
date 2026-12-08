@@ -70,11 +70,14 @@ class TestCase extends BaseTestCase
 
         Craft::$app->setEdition(CmsEdition::Pro);
 
-        if (!Craft::$app->getPlugins()->getPlugin('feed-me')) {
-            ob_start();
-            Craft::$app->getPlugins()->installPlugin('feed-me');
-            if (ob_get_level() > 0) {
-                ob_end_clean();
+        // Commerce is a dev dependency, so Commerce product imports can be tested too
+        foreach (['feed-me', 'commerce'] as $handle) {
+            if (!Craft::$app->getPlugins()->getPlugin($handle)) {
+                ob_start();
+                Craft::$app->getPlugins()->installPlugin($handle);
+                if (ob_get_level() > 0) {
+                    ob_end_clean();
+                }
             }
         }
 

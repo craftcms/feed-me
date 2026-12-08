@@ -246,7 +246,6 @@ class FeedMeVariable extends ServiceLocator
             Entries::class => \craft\feedme\fields\Entries::class,
             Users::class => \craft\feedme\fields\Users::class,
             // yes, this mapping is intentional because the logic in getMatchFields() is almost the same for products and variants
-            /** @phpstan-ignore-next-line */
             FieldHelper::fieldClass(Products::class), FieldHelper::fieldClass(Variants::class) => \craft\feedme\fields\CommerceProducts::class,
             'Solspace\Calendar\FieldTypes\EventFieldType' => \craft\feedme\fields\CalendarEvents::class,
             default => null,
@@ -261,5 +260,16 @@ class FeedMeVariable extends ServiceLocator
         }
 
         return $matchAttributes;
+    }
+
+    /**
+     * Returns a Link field's element link types (e.g. Asset, Entry), with the options for matching their elements.
+     *
+     * @param \craft\fields\Link $field
+     * @return array
+     */
+    public function getLinkElementTypes($field): array
+    {
+        return \craft\feedme\fields\Link::getElementLinkTypes($field);
     }
 }
