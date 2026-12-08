@@ -318,8 +318,13 @@ class Link extends Field implements FieldInterface
                 $queries[] = [$criteria + [$sources['param'] => $sources['ids']], null];
             }
 
+            // A custom source can include volumes without URLs, whose assets would link to nothing
+            $conditionCriteria = $linkType instanceof AssetLinkType
+                ? $criteria + ['volumeId' => self::_getUrlVolumeIds()]
+                : $criteria;
+
             foreach ($sources['conditions'] as $condition) {
-                $queries[] = [$criteria, $condition];
+                $queries[] = [$conditionCriteria, $condition];
             }
         }
 
@@ -712,19 +717,32 @@ class Link extends Field implements FieldInterface
         // Craft's Asset link type also leaves out volumes the current user can't view, which is all of them in a
         // queue job, so only leave out the ones without URLs
         if ($linkType instanceof AssetLinkType) {
-            $sources = [];
-
-            foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
-                if (self::_volumeHasUrls($volume)) {
-                    $sources[] = "volume:$volume->uid";
-                }
-            }
-
-            return $sources;
+            return array_map(
+                fn(int $id) => 'volume:' . Craft::$app->getVolumes()->getVolumeById($id)->uid,
+                self::_getUrlVolumeIds(),
+            );
         }
 
         // availableSourceKeys() is protected
         return (fn() => $this->availableSourceKeys())->call($linkType);
+    }
+
+    /**
+     * Returns the IDs of the volumes whose assets have URLs.
+     *
+     * @return int[]
+     */
+    private static function _getUrlVolumeIds(): array
+    {
+        $ids = [];
+
+        foreach (Craft::$app->getVolumes()->getAllVolumes() as $volume) {
+            if (self::_volumeHasUrls($volume)) {
+                $ids[] = $volume->id;
+            }
+        }
+
+        return $ids;
     }
 
     /**

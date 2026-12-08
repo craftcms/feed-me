@@ -11,6 +11,8 @@ use craft\commerce\models\ProductType;
 use craft\commerce\models\ProductTypeSite;
 use craft\commerce\Plugin as Commerce;
 use craft\elements\Asset as AssetElement;
+use craft\elements\conditions\assets\AssetCondition;
+use craft\elements\conditions\assets\VolumeConditionRule;
 use craft\elements\conditions\entries\EntryCondition;
 use craft\elements\conditions\entries\SectionConditionRule;
 use craft\elements\conditions\SlugConditionRule;
@@ -734,6 +736,40 @@ it('only matches entries in a custom source the link type allows', function() {
         expect(linkService($field, $elements, ['type' => 'entry', 'slug' => 'elsewhere'])->parseField())->toBeNull();
     } finally {
         // The project config isn't rolled back with the DB transaction
+        Craft::$app->getProjectConfig()->remove($configPath);
+    }
+});
+
+it('doesn’t link to an asset without a URL in a custom source', function() {
+    // Volumes without URLs were only left out of a link type's regular sources
+    $volume = ElementFactory::createVolume();
+    $asset = ElementFactory::createAsset($volume);
+
+    $sourceKey = 'custom:' . StringHelper::UUID();
+    $configPath = ProjectConfig::PATH_ELEMENT_SOURCES . '.' . AssetElement::class;
+    Craft::$app->getProjectConfig()->set($configPath, [[
+        'type' => ElementSources::TYPE_CUSTOM,
+        'key' => $sourceKey,
+        'label' => 'No URLs',
+        'condition' => [
+            'class' => AssetCondition::class,
+            'elementType' => AssetElement::class,
+            'conditionRules' => [['class' => VolumeConditionRule::class, 'operator' => 'in', 'values' => [$volume->uid]]],
+        ],
+    ]]);
+    (fn() => $this->sources = [])->call(Craft::$app->getElementSources());
+
+    try {
+        $field = new LinkField(['types' => ['url', 'asset'], 'typeSettings' => ['asset' => ['sources' => [$sourceKey]]]]);
+        $service = linkService($field, ['asset' => ['node' => 'identifier', 'options' => ['match' => 'filename']]], [
+            'type' => 'asset',
+            'identifier' => $asset->getFilename(),
+            'url' => 'https://example.com/fallback',
+        ]);
+        $service->fieldInfo['fields']['value'] = ['node' => 'url'];
+
+        expect($service->parseField())->toBe(['type' => 'url', 'value' => 'https://example.com/fallback']);
+    } finally {
         Craft::$app->getProjectConfig()->remove($configPath);
     }
 });
