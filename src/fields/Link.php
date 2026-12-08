@@ -6,6 +6,7 @@ use Cake\Utility\Hash;
 use craft\feedme\base\Field;
 use craft\feedme\base\FieldInterface;
 use craft\feedme\helpers\DataHelper;
+use craft\feedme\Plugin;
 use craft\fields\Link as LinkField;
 
 /**
@@ -75,7 +76,7 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        return $preppedData;
+        return $this->serializeLink($preppedData);
     }
 
     // Private Methods
@@ -84,7 +85,7 @@ class Link extends Field implements FieldInterface
     /**
      * Parses a flat mapping saved before Link fields had a dedicated parser.
      */
-    private function parseLegacyMapping(): ?string
+    private function parseLegacyMapping(): mixed
     {
         $value = $this->fetchValue();
 
@@ -97,7 +98,34 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        // return a string (rather than an array) so that the field can auto-detect the link type
-        return (string)$value;
+        $value = (string)$value;
+
+        // Process renders Twig shorthand after every field is parsed, but only in strings
+        if (str_contains($value, '{') && Plugin::$plugin->service->getConfig('parseTwig', $this->feed['id'])) {
+            return $value;
+        }
+
+        // Craft detects the link type from a string, but only normalizes the value (such as
+        // adding `https://`) when it's given the type
+        $link = $this->field->normalizeValue($value, $this->element);
+
+        return $this->serializeLink($link ? ['type' => $link->getType(), 'value' => $value] : null);
+    }
+
+    /**
+     * Returns the link the way Craft serializes it, so DataHelper::compareElementContent() can
+     * match it against the element's existing value.
+     */
+    private function serializeLink(?array $link): mixed
+    {
+        $link = $this->field->normalizeValue($link, $this->element);
+
+        // Process skips null values, so an empty link has to be an empty string to clear
+        // the field when setting empty values. DefaultField::parseField() does the same.
+        if ($link === null) {
+            return $this->feed['setEmptyValues'] ? '' : null;
+        }
+
+        return $this->field->serializeValue($link, $this->element);
     }
 }
