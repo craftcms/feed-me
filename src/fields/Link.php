@@ -330,7 +330,11 @@ class Link extends Field implements FieldInterface
             Craft::configure($query, $queryCriteria);
 
             if ($condition) {
-                Craft::$app->getConditions()->createCondition($condition)->modifyQuery($query);
+                // Apply the custom source's condition to a query of its own, as it can set the same params as the
+                // query (e.g. `slug`), replacing what the element is matched by
+                $sourceQuery = $elementType::find()->status(null)->siteId($queryCriteria['siteId'] ?? null);
+                Craft::$app->getConditions()->createCondition($condition)->modifyQuery($sourceQuery);
+                $query->andWhere(['elements.id' => $sourceQuery->select(['elements.id'])]);
             }
 
             $id = $query->ids()[0] ?? null;

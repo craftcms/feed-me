@@ -8,6 +8,7 @@ use craft\base\Element;
 use craft\elements\Asset as AssetElement;
 use craft\elements\conditions\entries\EntryCondition;
 use craft\elements\conditions\entries\SectionConditionRule;
+use craft\elements\conditions\SlugConditionRule;
 use craft\elements\ContentBlock as ContentBlockElement;
 use craft\elements\Entry as EntryElement;
 use craft\feedme\events\FeedProcessEvent;
@@ -672,17 +673,18 @@ it('only matches entries in a custom source the link type allows', function() {
     $allowed = ElementFactory::createEntry(['sectionId' => $allowedSection->id, 'typeId' => $allowedSection->getEntryTypes()[0]->id, 'slug' => 'allowed']);
 
     $sourceKey = 'custom:' . StringHelper::UUID();
+    $slugSourceKey = 'custom:' . StringHelper::UUID();
     $configPath = ProjectConfig::PATH_ELEMENT_SOURCES . '.' . EntryElement::class;
-    Craft::$app->getProjectConfig()->set($configPath, [[
+    $customSource = fn(string $key, array $rule) => [
         'type' => ElementSources::TYPE_CUSTOM,
-        'key' => $sourceKey,
-        'label' => 'Allowed',
-        'condition' => [
-            'class' => EntryCondition::class,
-            'elementType' => EntryElement::class,
-            'conditionRules' => [['class' => SectionConditionRule::class, 'operator' => 'in', 'values' => [$allowedSection->uid]]],
-        ],
-    ]]);
+        'key' => $key,
+        'label' => $key,
+        'condition' => ['class' => EntryCondition::class, 'elementType' => EntryElement::class, 'conditionRules' => [$rule]],
+    ];
+    Craft::$app->getProjectConfig()->set($configPath, [
+        $customSource($sourceKey, ['class' => SectionConditionRule::class, 'operator' => 'in', 'values' => [$allowedSection->uid]]),
+        $customSource($slugSourceKey, ['class' => SlugConditionRule::class, 'operator' => '=', 'value' => 'allowed']),
+    ]);
     (fn() => $this->sources = [])->call(Craft::$app->getElementSources());
 
     try {
@@ -691,6 +693,10 @@ it('only matches entries in a custom source the link type allows', function() {
 
         expect(linkService($field, $elements, ['type' => 'entry', 'slug' => 'elsewhere'])->parseField())->toBeNull();
         expect(linkedElementId(linkService($field, $elements, ['type' => 'entry', 'slug' => 'allowed'])->parseField()))->toBe($allowed->id);
+
+        // The source's condition doesn't replace what the element is matched by
+        $field = new LinkField(['types' => ['url', 'entry'], 'typeSettings' => ['entry' => ['sources' => [$slugSourceKey]]]]);
+        expect(linkService($field, $elements, ['type' => 'entry', 'slug' => 'elsewhere'])->parseField())->toBeNull();
     } finally {
         // The project config isn't rolled back with the DB transaction
         Craft::$app->getProjectConfig()->remove($configPath);
