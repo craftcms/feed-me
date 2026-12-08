@@ -75,7 +75,10 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        return $preppedData;
+        return $this->field->serializeValue(
+            $this->field->normalizeValue($preppedData, $this->element),
+            $this->element,
+        );
     }
 
     // Private Methods
@@ -84,7 +87,7 @@ class Link extends Field implements FieldInterface
     /**
      * Parses a flat mapping saved before Link fields had a dedicated parser.
      */
-    private function parseLegacyMapping(): ?string
+    private function parseLegacyMapping(): mixed
     {
         $value = $this->fetchValue();
 
@@ -97,7 +100,14 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        // return a string (rather than an array) so that the field can auto-detect the link type
-        return (string)$value;
+        $normalized = $this->field->normalizeValue((string)$value, $this->element);
+        if ($normalized !== null) {
+            $normalized = $this->field->normalizeValue([
+                'type' => $normalized->getType(),
+                'value' => (string)$value,
+            ], $this->element);
+        }
+
+        return $this->field->serializeValue($normalized, $this->element);
     }
 }
