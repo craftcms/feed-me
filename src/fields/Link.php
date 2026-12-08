@@ -75,10 +75,7 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        return $this->field->serializeValue(
-            $this->field->normalizeValue($preppedData, $this->element),
-            $this->element,
-        );
+        return $this->serializeLink($preppedData);
     }
 
     // Private Methods
@@ -100,14 +97,27 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        $normalized = $this->field->normalizeValue((string)$value, $this->element);
-        if ($normalized !== null) {
-            $normalized = $this->field->normalizeValue([
-                'type' => $normalized->getType(),
-                'value' => (string)$value,
-            ], $this->element);
+        // Craft detects the link type from a string, but only normalizes the value (such as
+        // adding `https://`) when it's given the type
+        $link = $this->field->normalizeValue((string)$value, $this->element);
+
+        return $this->serializeLink($link ? ['type' => $link->getType(), 'value' => (string)$value] : null);
+    }
+
+    /**
+     * Returns the link the way Craft serializes it, so DataHelper::compareElementContent() can
+     * match it against the element's existing value.
+     */
+    private function serializeLink(?array $link): mixed
+    {
+        $link = $this->field->normalizeValue($link, $this->element);
+
+        // Process skips null values, so an empty link has to be an empty string to clear
+        // the field when setting empty values. DefaultField::parseField() does the same.
+        if ($link === null) {
+            return $this->feed['setEmptyValues'] ? '' : null;
         }
 
-        return $this->field->serializeValue($normalized, $this->element);
+        return $this->field->serializeValue($link, $this->element);
     }
 }

@@ -7,7 +7,7 @@ use craft\feedme\tests\Helpers\FieldServiceFactory;
 use craft\fields\Link as LinkField;
 
 beforeEach(function() {
-    $this->service = FieldServiceFactory::create(Link::class, new LinkField());
+    $this->service = FieldServiceFactory::create(Link::class, new LinkField(), ['id' => 1, 'siteId' => null, 'setEmptyValues' => false]);
 });
 
 test('legacy mapping returns serialized link data', function() {
@@ -33,10 +33,66 @@ test('legacy mapping normalizes url without scheme', function() {
     ]);
 });
 
+test('legacy mapping keeps the auto-detected link type', function() {
+    // The legacy value is a plain string, so its type is detected from the value itself
+    // rather than defaulting to `url`.
+    $this->service->fieldInfo = ['node' => 'link'];
+    $this->service->feedData = ['link' => 'mailto:person@example.com'];
+
+    expect($this->service->parseField())->toBe([
+        'value' => 'mailto:person@example.com',
+        'type' => 'email',
+    ]);
+});
+
 test('legacy mapping returns null for empty string when setEmptyValues is disabled', function() {
-    $this->service->feed['setEmptyValues'] = false;
     $this->service->fieldInfo = ['node' => 'link'];
     $this->service->feedData = ['link' => ''];
+
+    expect($this->service->parseField())->toBeNull();
+});
+
+test('legacy mapping returns an empty string for empty values when setEmptyValues is enabled', function(string $value) {
+    // `Process` skips fields that parse to null, so an empty string is needed to clear the link.
+    $this->service->feed['setEmptyValues'] = true;
+    $this->service->fieldInfo = ['node' => 'link', 'default' => ''];
+    $this->service->feedData = ['link' => $value];
+
+    expect($this->service->parseField())->toBe('');
+})->with(['empty' => '', 'whitespace' => '   ']);
+
+test('legacy mapping returns null for whitespace when setEmptyValues is disabled', function() {
+    $this->service->fieldInfo = ['node' => 'link'];
+    $this->service->feedData = ['link' => '   '];
+
+    expect($this->service->parseField())->toBeNull();
+});
+
+test('sub-field mapping returns an empty string for an empty value when setEmptyValues is enabled', function() {
+    // `Process` skips fields that parse to null, so an empty string is needed to clear the link.
+    $this->service->feed['setEmptyValues'] = true;
+    $this->service->fieldInfo = [
+        'node' => 'link',
+        'fields' => [
+            'value' => ['node' => 'linkValue', 'default' => ''],
+        ],
+    ];
+    $this->service->feedData = ['linkValue' => ''];
+
+    expect($this->service->parseField())->toBe('');
+});
+
+test('sub-field mapping without a value returns null when setEmptyValues is disabled', function() {
+    // A label on its own isn't a link, and shouldn't clear the existing one.
+    $this->service->field->showLabelField = true;
+    $this->service->fieldInfo = [
+        'node' => 'link',
+        'fields' => [
+            'value' => ['node' => 'linkValue'],
+            'label' => ['node' => 'linkLabel'],
+        ],
+    ];
+    $this->service->feedData = ['linkLabel' => 'Visit us'];
 
     expect($this->service->parseField())->toBeNull();
 });
