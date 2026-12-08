@@ -6,6 +6,8 @@ use Closure;
 use Craft;
 use craft\base\Element;
 use craft\elements\Asset as AssetElement;
+use craft\elements\conditions\entries\EntryCondition;
+use craft\elements\conditions\entries\SectionConditionRule;
 use craft\elements\ContentBlock as ContentBlockElement;
 use craft\elements\Entry as EntryElement;
 use craft\feedme\events\FeedProcessEvent;
@@ -30,6 +32,8 @@ use craft\models\FieldLayoutTab;
 use craft\models\Section_SiteSettings;
 use craft\models\Site;
 use craft\models\Volume;
+use craft\services\ElementSources;
+use craft\services\ProjectConfig;
 
 beforeEach(function() {
     // Assets::getUserTemporaryUploadFolder() caches the folder in memory, but its row is rolled back
@@ -654,6 +658,43 @@ it('doesn’t match or upload in a selected volume without URLs', function() {
 
     expect($parsed)->toBeNull();
     expect(AssetElement::find()->count())->toEqual(1);
+});
+
+it('only matches entries in a custom source the link type allows', function() {
+    // Custom sources couldn't be narrowed down to sections, so every section was searched
+    $siteId = Craft::$app->getSites()->getPrimarySite()->id;
+    $createSection = fn() => ElementFactory::createSection([
+        'siteSettings' => [$siteId => new Section_SiteSettings(['siteId' => $siteId, 'hasUrls' => true, 'uriFormat' => 'news/{slug}'])],
+    ]);
+    $otherSection = $createSection();
+    $allowedSection = $createSection();
+    ElementFactory::createEntry(['sectionId' => $otherSection->id, 'typeId' => $otherSection->getEntryTypes()[0]->id, 'slug' => 'elsewhere']);
+    $allowed = ElementFactory::createEntry(['sectionId' => $allowedSection->id, 'typeId' => $allowedSection->getEntryTypes()[0]->id, 'slug' => 'allowed']);
+
+    $sourceKey = 'custom:' . StringHelper::UUID();
+    $configPath = ProjectConfig::PATH_ELEMENT_SOURCES . '.' . EntryElement::class;
+    Craft::$app->getProjectConfig()->set($configPath, [[
+        'type' => ElementSources::TYPE_CUSTOM,
+        'key' => $sourceKey,
+        'label' => 'Allowed',
+        'condition' => [
+            'class' => EntryCondition::class,
+            'elementType' => EntryElement::class,
+            'conditionRules' => [['class' => SectionConditionRule::class, 'operator' => 'in', 'values' => [$allowedSection->uid]]],
+        ],
+    ]]);
+    (fn() => $this->sources = [])->call(Craft::$app->getElementSources());
+
+    try {
+        $field = new LinkField(['types' => ['url', 'entry'], 'typeSettings' => ['entry' => ['sources' => [$sourceKey]]]]);
+        $elements = ['entry' => ['node' => 'slug', 'options' => ['match' => 'slug']]];
+
+        expect(linkService($field, $elements, ['type' => 'entry', 'slug' => 'elsewhere'])->parseField())->toBeNull();
+        expect(linkedElementId(linkService($field, $elements, ['type' => 'entry', 'slug' => 'allowed'])->parseField()))->toBe($allowed->id);
+    } finally {
+        // The project config isn't rolled back with the DB transaction
+        Craft::$app->getProjectConfig()->remove($configPath);
+    }
 });
 
 it('uses the mapped value as is when the element identifier is empty', function() {

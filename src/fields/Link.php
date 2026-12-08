@@ -26,6 +26,7 @@ use craft\helpers\ElementHelper;
 use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\models\Section;
+use craft\services\ElementSources;
 use Throwable;
 use WeakMap;
 use yii\base\Event;
@@ -273,7 +274,6 @@ class Link extends Field implements FieldInterface
         ];
 
         if ($linkType instanceof AssetLinkType) {
-            $criteria['volumeId'] = self::_getVolumeIds($linkType);
             $allowedKinds = self::_getAllowedKinds($linkType);
 
             // An empty list means the link type doesn't allow any file kind
@@ -284,8 +284,6 @@ class Link extends Field implements FieldInterface
             if ($allowedKinds !== null) {
                 $criteria['kind'] = $allowedKinds;
             }
-        } else {
-            $criteria += self::_getSourceCriteria($linkType) ?? [];
         }
 
         // Like Craft's link types, only link to elements with a URL on the site, which they might not have even
@@ -298,9 +296,6 @@ class Link extends Field implements FieldInterface
             $criteria['siteId'] = $siteId;
         }
 
-        $query = $elementType::find();
-        Craft::configure($query, $criteria);
-
         $message = match ($elementType::refHandle()) {
             'asset' => 'Search for existing asset with query `{i}`',
             'category' => 'Search for existing category with query `{i}`',
@@ -310,11 +305,42 @@ class Link extends Field implements FieldInterface
             default => 'Search for existing element with query `{i}`',
         };
 
-        Plugin::info($message, ['i' => Json::encode($criteria)]);
+        $sources = self::_getSources($linkType);
 
-        $id = $query->ids()[0] ?? null;
+        // The link type allows elements in any of its sources, so look in its regular sources (e.g. sections), and
+        // then in each custom source
+        $queries = [];
 
-        return $id ? (int)$id : null;
+        if ($sources === null) {
+            $queries[] = [$criteria, null];
+        } else {
+            if ($sources['ids']) {
+                $queries[] = [$criteria + [$sources['param'] => $sources['ids']], null];
+            }
+
+            foreach ($sources['conditions'] as $condition) {
+                $queries[] = [$criteria, $condition];
+            }
+        }
+
+        foreach ($queries as [$queryCriteria, $condition]) {
+            Plugin::info($message, ['i' => Json::encode($condition ? $queryCriteria + ['condition' => $condition] : $queryCriteria)]);
+
+            $query = $elementType::find();
+            Craft::configure($query, $queryCriteria);
+
+            if ($condition) {
+                Craft::$app->getConditions()->createCondition($condition)->modifyQuery($query);
+            }
+
+            $id = $query->ids()[0] ?? null;
+
+            if ($id) {
+                return (int)$id;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -580,26 +606,28 @@ class Link extends Field implements FieldInterface
     }
 
     /**
-     * Returns the IDs of the volumes an Asset link type allows, or `null` if it allows them all.
+     * Returns the IDs of the volumes an Asset link type allows, or `null` if it allows them all. Volumes the link
+     * type only allows through a custom source aren't included, as there's no telling which volumes those are.
      *
      * @param AssetLinkType $linkType
      * @return int[]|null
      */
     private static function _getVolumeIds(AssetLinkType $linkType): ?array
     {
-        $criteria = self::_getSourceCriteria($linkType);
-
-        return $criteria['volumeId'] ?? null;
+        return self::_getSources($linkType)['ids'] ?? null;
     }
 
     /**
-     * Returns the element query criteria for the sources a link type allows (e.g. `volume:{uid}`, `section:{uid}`),
-     * or `null` if it allows them all. The criteria have an empty list of IDs if it allows none.
+     * Returns the sources a link type allows, or `null` if it allows them all:
+     *
+     * - `param`: the element query param for its regular sources (e.g. `sectionId` for `section:{uid}`)
+     * - `ids`: the IDs of its regular sources, which can be empty
+     * - `conditions`: the conditions of its custom sources
      *
      * @param BaseElementLinkType $linkType
      * @return array|null
      */
-    private static function _getSourceCriteria(BaseElementLinkType $linkType): ?array
+    private static function _getSources(BaseElementLinkType $linkType): ?array
     {
         $elementType = self::_elementType($linkType);
         [$sourceKind, $table, $param] = match (true) {
@@ -611,24 +639,30 @@ class Link extends Field implements FieldInterface
             default => [null, null, null],
         };
 
-        // We can't narrow down other element types' sources
-        if (!$param) {
-            return null;
-        }
-
         // A link type set to allow all sources only allows the ones Craft offers for it, e.g. not volumes or
         // sections without URLs
         $sources = $linkType->sources ?? self::_getAvailableSourceKeys($linkType);
 
-        // Sources that no longer exist are left out, so if none are left, the list of IDs is empty
+        // Sources that no longer exist are left out, so if none are left, nothing is allowed
         $ids = [];
+        $conditions = [];
 
         foreach ($sources as $source) {
             if ($source === '*') {
                 continue;
             }
 
-            if ($source === 'singles') {
+            if (str_starts_with($source, 'custom:')) {
+                $condition = ElementHelper::findSource($elementType, $source, ElementSources::CONTEXT_FIELD)['condition'] ?? null;
+
+                if ($condition) {
+                    $conditions[] = $condition;
+                }
+
+                continue;
+            }
+
+            if ($source === 'singles' && $sourceKind === 'section') {
                 foreach (Craft::$app->getEntries()->getSectionsByType(Section::TYPE_SINGLE) as $section) {
                     $ids[] = $section->id;
                 }
@@ -639,7 +673,7 @@ class Link extends Field implements FieldInterface
             [$kind, $uid] = array_pad(explode(':', $source, 2), 2, null);
 
             if ($kind !== $sourceKind || !$uid) {
-                // A source we can't narrow down by (e.g. a custom source), so allow them all
+                // A source we can't narrow down by, so allow them all
                 return null;
             }
 
@@ -655,7 +689,12 @@ class Link extends Field implements FieldInterface
             }
         }
 
-        return [$param => $ids];
+        // We can't narrow down other element types' regular sources
+        if (!$param && !$conditions) {
+            return null;
+        }
+
+        return ['param' => $param, 'ids' => $ids, 'conditions' => $conditions];
     }
 
     /**
@@ -705,18 +744,20 @@ class Link extends Field implements FieldInterface
      */
     private static function _getMatchFields(BaseElementLinkType $linkType): array
     {
-        $criteria = self::_getSourceCriteria($linkType);
+        $sources = self::_getSources($linkType);
+        // There's no telling which layouts a custom source's elements have, so look in them all
+        $ids = $sources && !$sources['conditions'] ? $sources['ids'] : null;
         $elementType = self::_elementType($linkType);
         $layouts = [];
 
         if ($linkType instanceof AssetLinkType) {
-            foreach ($criteria['volumeId'] ?? Craft::$app->getVolumes()->getAllVolumeIds() as $volumeId) {
+            foreach ($ids ?? Craft::$app->getVolumes()->getAllVolumeIds() as $volumeId) {
                 $layouts[] = Craft::$app->getVolumes()->getVolumeById($volumeId)?->getFieldLayout();
             }
         } elseif (is_a($elementType, EntryElement::class, true)) {
             // Only entries in sections can be linked to, not nested entries
-            $sections = isset($criteria['sectionId'])
-                ? array_map(fn(int $sectionId) => Craft::$app->getEntries()->getSectionById($sectionId), $criteria['sectionId'])
+            $sections = $ids !== null
+                ? array_map(fn(int $sectionId) => Craft::$app->getEntries()->getSectionById($sectionId), $ids)
                 : Craft::$app->getEntries()->getAllSections();
 
             foreach (array_filter($sections) as $section) {
@@ -725,7 +766,7 @@ class Link extends Field implements FieldInterface
                 }
             }
         } elseif (is_a($elementType, CategoryElement::class, true)) {
-            foreach ($criteria['groupId'] ?? Craft::$app->getCategories()->getAllGroupIds() as $groupId) {
+            foreach ($ids ?? Craft::$app->getCategories()->getAllGroupIds() as $groupId) {
                 $layouts[] = Craft::$app->getCategories()->getGroupById($groupId)?->getFieldLayout();
             }
         } else {
