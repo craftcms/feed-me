@@ -1,5 +1,10 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) XSS vulnerability. (GHSA-wm4v-xg9h-2f63)
+- Log messages on the Logs page are now HTML-encoded before they’re rendered as Markdown, so HTML in a message is shown as text. (GHSA-wm4v-xg9h-2f63)
+
 ## 6.18.0 - 2026-11-24
 
 > [!WARNING]

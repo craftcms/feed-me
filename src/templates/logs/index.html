@@ -61,7 +61,7 @@
                         </td>
 
                         <td class="col-label" data-title="{{ 'Message'|t('app') }}">
-                            {{ logEntry.message|md|striptags('<code><strong><a>')|raw }}
+                            {{ logEntry.message|md(encode=true)|striptags('<code><strong><a>')|raw }}
 
                             {% if logEntry.items is defined %}
                                 <a class="log-detail-link" href="#" data-key="{{ logEntry.key }}">{{ "Show detail"|t('feed-me') }}</a>
@@ -83,7 +83,7 @@
                                 </td>
 
                                 <td class="col-label" data-title="{{ 'Message'|t('app') }}">
-                                    &rdsh; {{ subEntry.message|md|striptags('<code><strong><a>')|raw }}
+                                    &rdsh; {{ subEntry.message|md(encode=true)|striptags('<code><strong><a>')|raw }}
                                 </td>
 
                                 <td data-title="{{ 'Timestamp'|t('feed-me') }}">

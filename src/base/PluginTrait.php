@@ -11,6 +11,7 @@ use craft\feedme\services\Fields;
 use craft\feedme\services\Logs;
 use craft\feedme\services\Process;
 use craft\feedme\services\Service;
+use craft\helpers\Html;
 
 trait PluginTrait
 {
@@ -69,7 +70,7 @@ trait PluginTrait
 
         if (Craft::$app->getRequest()->getSegment(-1) === 'debug') {
             echo "<pre>";
-            print_r($message);
+            echo Html::encode(print_r($message, true));
             echo "</pre>";
         }
     }

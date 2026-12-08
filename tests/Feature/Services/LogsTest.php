@@ -1,0 +1,75 @@
+<?php
+
+namespace craft\feedme\tests\Feature\Services;
+
+use Craft;
+use craft\web\View;
+
+/**
+ * Renders the Logs page's own template, inside a bare layout so no control panel chrome is needed.
+ */
+function renderLogsPage(array $logEntries): string
+{
+    $view = Craft::$app->getView();
+    $parentLayout = $view->getTwig()->createTemplate('{% block content %}{% endblock %}');
+
+    return $view->renderTemplate('feed-me/logs/index', [
+        'logEntries' => $logEntries,
+        'show' => '',
+        'parentLayout' => $parentLayout,
+    ], View::TEMPLATE_MODE_CP);
+}
+
+function logEntry(string $message, array $extra = []): array
+{
+    return array_merge([
+        'type' => 'info',
+        'date' => new \DateTime(),
+        'message' => $message,
+        'key' => 'step1',
+    ], $extra);
+}
+
+it('encodes HTML in log messages, including text that closes a code span', function() {
+    // A feed value with a backtick ends the code span the message puts it in.
+    $html = renderLogsPage([
+        logEntry('Invalid JSON: ...<a href autofocus onfocus=alert(1)>', [
+            'type' => 'error',
+            'items' => [
+                logEntry('Data ready to import `{"title":"x` <a id=injected onfocus=alert(2)>y</a> `"}`.'),
+            ],
+        ]),
+    ]);
+
+    expect($html)
+        ->not->toContain('<a href autofocus')
+        ->not->toContain('<a id=injected')
+        ->not->toContain('onfocus=alert(1)>')
+        ->toContain('&lt;a href autofocus onfocus=alert(1)&gt;')
+        ->toContain('&lt;a id=injected onfocus=alert(2)&gt;');
+});
+
+it('encodes a feed host’s HTTP error body quoted in an “Unable to reach” row', function() {
+    // The HTTP client's error message quotes the start of the response body, outside any code span.
+    $html = renderLogsPage([
+        logEntry("Unable to reach https://feeds.example/f.json. Message: Server error: `GET https://feeds.example/f.json` resulted in a `500 Internal Server Error` response:\n<a href=# autofocus id=fromhost onfocus=import('//feeds.example/x.js')>x</a>\n", [
+            'type' => 'error',
+        ]),
+    ]);
+
+    expect($html)
+        ->not->toContain('<a href=# autofocus id=fromhost')
+        ->toContain('&lt;a href=# autofocus id=fromhost onfocus=import(&#039;//feeds.example/x.js&#039;)&gt;')
+        ->toContain('<code>GET https://feeds.example/f.json</code>');
+});
+
+it('still renders code spans and element links in log messages', function() {
+    $html = renderLogsPage([
+        logEntry('Entry [`#12`](https://example.test/admin/entries/news/12) added successfully.'),
+        logEntry('Match existing element with data `{"title":"Tom & Jerry"}`.'),
+    ]);
+
+    expect($html)
+        ->toContain('<a href="https://example.test/admin/entries/news/12"><code>#12</code></a>')
+        ->toContain('<code>{&quot;title&quot;:&quot;Tom &amp; Jerry&quot;}</code>');
+});
