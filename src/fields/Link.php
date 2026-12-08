@@ -606,6 +606,7 @@ class Link extends Field implements FieldInterface
             is_a($elementType, AssetElement::class, true) => ['volume', Table::VOLUMES, 'volumeId'],
             is_a($elementType, EntryElement::class, true) => ['section', Table::SECTIONS, 'sectionId'],
             is_a($elementType, CategoryElement::class, true) => ['group', Table::CATEGORYGROUPS, 'groupId'],
+            is_a($elementType, 'craft\commerce\elements\Product', true) => ['productType', '{{%commerce_producttypes}}', 'typeId'],
             default => [null, null, null],
         };
 
