@@ -220,7 +220,7 @@ class Link extends Field implements FieldInterface
         $elementId = $this->_findLinkedElementId($linkType, $identifier, $elementInfo, $siteId);
 
         if (!$elementId && $linkType instanceof AssetLinkType && Hash::get($elementInfo, 'options.upload')) {
-            $elementId = $this->_uploadLinkedAsset($linkType, $identifier, $elementInfo);
+            $elementId = $this->_uploadLinkedAsset($linkType, $identifier, $elementInfo, $siteId);
         }
 
         if ($elementId) {
@@ -323,9 +323,10 @@ class Link extends Field implements FieldInterface
      * @param AssetLinkType $linkType
      * @param mixed $identifier
      * @param array $elementInfo
+     * @param int $siteId The site to set the field on, which the asset is matched on
      * @return int|null
      */
-    private function _uploadLinkedAsset(AssetLinkType $linkType, mixed $identifier, array $elementInfo): ?int
+    private function _uploadLinkedAsset(AssetLinkType $linkType, mixed $identifier, array $elementInfo, int $siteId): ?int
     {
         $url = DataHelper::fetchValue($this->feedData, Hash::get($elementInfo, 'url', []), $this->feed);
 
@@ -404,7 +405,7 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
-        $setMatchField = $setsMatchField ? ['match' => $match, 'identifier' => $identifier] : null;
+        $setMatchField = $setsMatchField ? ['match' => $match, 'identifier' => $identifier, 'siteId' => $siteId] : null;
 
         if ($isTempFolder) {
             // Assets in the temporary upload folder have no volume, so no field layout to set the match field in
@@ -417,7 +418,7 @@ class Link extends Field implements FieldInterface
                 'feed' => $this->feed,
             ]);
         } elseif ($setMatchField) {
-            self::_setMatchField((int)$assetId, $setMatchField['match'], $setMatchField['identifier'], $this->fieldHandle, $this->feed);
+            self::_setMatchField((int)$assetId, $setMatchField, $this->fieldHandle, $this->feed);
         }
 
         return (int)$assetId;
@@ -443,14 +444,14 @@ class Link extends Field implements FieldInterface
      * Sets the field an uploaded asset is matched by, so later imports find it.
      *
      * @param int $assetId
-     * @param string $match
-     * @param mixed $identifier
+     * @param array $setMatchField The field's handle (`match`), its value (`identifier`), and the site to set it on (`siteId`)
      * @param string $handle
      * @param mixed $feed
      */
-    private static function _setMatchField(int $assetId, string $match, mixed $identifier, string $handle, $feed): void
+    private static function _setMatchField(int $assetId, array $setMatchField, string $handle, $feed): void
     {
-        $asset = AssetElement::find()->id($assetId)->status(null)->one();
+        ['match' => $match, 'identifier' => $identifier, 'siteId' => $siteId] = $setMatchField;
+        $asset = AssetElement::find()->id($assetId)->siteId($siteId)->status(null)->one();
 
         if (!$asset) {
             return;
@@ -543,7 +544,7 @@ class Link extends Field implements FieldInterface
         }
 
         if ($move['setMatchField']) {
-            self::_setMatchField($asset->id, $move['setMatchField']['match'], $move['setMatchField']['identifier'], $move['handle'], $move['feed']);
+            self::_setMatchField($asset->id, $move['setMatchField'], $move['handle'], $move['feed']);
         }
     }
 

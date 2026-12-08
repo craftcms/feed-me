@@ -172,6 +172,42 @@ it('doesn’t link to an entry without a URL on the feed’s site', function() {
     });
 });
 
+it('sets the match field of an uploaded asset on the feed’s site', function() {
+    // The match field was set on the primary site, so with a field translated per site, the next
+    // import into another site didn't find the asset and uploaded it again.
+    withOtherSite(function(Site $otherSite) {
+        $importedId = new PlainText([
+            'name' => 'Imported ID',
+            'handle' => 'importedId' . StringHelper::randomString(6),
+            'translationMethod' => PlainText::TRANSLATION_METHOD_SITE,
+        ]);
+        Craft::$app->getFields()->saveField($importedId);
+
+        $layout = new FieldLayout(['type' => AssetElement::class]);
+        $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
+        $tab->setElements([new CustomField($importedId)]);
+        $layout->setTabs([$tab]);
+        $volume = ElementFactory::createVolume(['fieldLayout' => $layout]);
+
+        $filename = 'brochure-' . StringHelper::randomString(6) . '.txt';
+        $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/' . $filename;
+        FileHelper::writeToFile($tempFile, 'brochure');
+
+        [$field, $elements] = assetLinkSetup($volume, $importedId->handle);
+        $feedData = ['type' => 'asset', 'identifier' => '500', 'url' => 'https://example.com/' . $filename];
+
+        try {
+            $assetId = linkedElementId(linkService($field, $elements, $feedData, $otherSite->id)->parseField());
+            // The next import finds it rather than uploading it again
+            expect(linkedElementId(linkService($field, $elements, $feedData, $otherSite->id)->parseField()))->toBe($assetId);
+        } finally {
+            @unlink($tempFile);
+        }
+
+        expect(AssetElement::find()->volumeId($volume->id)->count())->toEqual(1);
+    });
+});
+
 it('passes element nodes to a Link field in a Content Block field', function() {
     // Content Block fields only pass a sub-field the feed data for its mapped nodes, and didn't
     // include a Link field's element nodes, so it never received the element to link to.
