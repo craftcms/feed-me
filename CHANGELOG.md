@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1789](https://github.com/craftcms/feed-me/pull/1789))
+- Fixed an error that occurred when an element’s sub-field was mapped to a node that wasn’t in the feed. ([#1799](https://github.com/craftcms/feed-me/pull/1799))
+- Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
+- Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
 
 ## 6.19.0 - 2026-11-25
 
