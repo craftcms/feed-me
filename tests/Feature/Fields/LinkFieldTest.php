@@ -86,9 +86,11 @@ function assetLinkSetup(Volume $volume, string $match): array
     return [$field, $elements];
 }
 
-it('links to a matched element on the feed’s site', function() {
-    // Given a bare element ID, Craft links to the element on the current site, which is the
-    // primary site during an import, so elements that only exist on the feed's site weren't found.
+/**
+ * Runs a test with a second site, in the primary site's group.
+ */
+function withOtherSite(Closure $test): void
+{
     $sitesService = Craft::$app->getSites();
     $otherSite = new Site([
         'groupId' => $sitesService->getPrimarySite()->groupId,
@@ -103,6 +105,24 @@ it('links to a matched element on the feed’s site', function() {
     Craft::$app->getIsMultiSite(true, true);
 
     try {
+        $test($otherSite);
+    } finally {
+        // Sites are cached in memory and stored in the project config, neither of which gets
+        // rolled back with the DB transaction.
+        $sitesService->deleteSite($otherSite);
+        // The deleted site is only soft-deleted until the transaction is rolled back, so it would
+        // still count towards the app's memoized "is multi-site" values.
+        (function() {
+            $this->_isMultiSite = false;
+            $this->_isMultiSiteWithTrashed = false;
+        })->call(Craft::$app);
+    }
+}
+
+it('links to a matched element on the feed’s site', function() {
+    // Given a bare element ID, Craft links to the element on the current site, which is the
+    // primary site during an import, so elements that only exist on the feed's site weren't found.
+    withOtherSite(function(Site $otherSite) {
         $section = ElementFactory::createSection([
             'siteSettings' => [$otherSite->id => new Section_SiteSettings([
                 'siteId' => $otherSite->id,
@@ -126,17 +146,30 @@ it('links to a matched element on the feed’s site', function() {
 
         expect($parsed['value'])->toBe("{entry:$entry->id@$otherSite->id:url}");
         expect($field->normalizeValue($parsed, null)->getElement()?->id)->toBe($entry->id);
-    } finally {
-        // Sites are cached in memory and stored in the project config, neither of which gets
-        // rolled back with the DB transaction.
-        $sitesService->deleteSite($otherSite);
-        // The deleted site is only soft-deleted until the transaction is rolled back, so it would
-        // still count towards the app's memoized "is multi-site" values.
-        (function() {
-            $this->_isMultiSite = false;
-            $this->_isMultiSiteWithTrashed = false;
-        })->call(Craft::$app);
-    }
+    });
+});
+
+it('doesn’t link to an entry without a URL on the feed’s site', function() {
+    // Entry link types allow sections with URLs on any site, but only entries with a URI, so an
+    // entry without a URL on the feed's site would have linked to nothing.
+    withOtherSite(function(Site $otherSite) {
+        $primarySiteId = Craft::$app->getSites()->getPrimarySite()->id;
+        $section = ElementFactory::createSection([
+            'siteSettings' => [
+                $primarySiteId => new Section_SiteSettings(['siteId' => $primarySiteId, 'hasUrls' => true, 'uriFormat' => 'news/{slug}']),
+                $otherSite->id => new Section_SiteSettings(['siteId' => $otherSite->id, 'hasUrls' => false]),
+            ],
+        ]);
+        ElementFactory::createEntry(['sectionId' => $section->id, 'typeId' => $section->getEntryTypes()[0]->id, 'slug' => 'no-url-here']);
+
+        $field = new LinkField(['types' => ['url', 'entry']]);
+        $elements = ['entry' => ['node' => 'slug', 'options' => ['match' => 'slug']]];
+        $service = linkService($field, $elements, ['type' => 'entry', 'slug' => 'no-url-here'], $otherSite->id);
+        $service->fieldInfo['fields']['value'] = ['node' => 'url'];
+        $service->feedData['url'] = 'https://example.com/fallback';
+
+        expect($service->parseField())->toBe(['type' => 'url', 'value' => 'https://example.com/fallback']);
+    });
 });
 
 it('passes element nodes to a Link field in a Content Block field', function() {

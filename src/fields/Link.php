@@ -288,6 +288,12 @@ class Link extends Field implements FieldInterface
             $criteria += self::_getSourceCriteria($linkType) ?? [];
         }
 
+        // Like Craft's link types, only link to elements with a URL on the site, which they might not have even
+        // though their section has URLs on another site
+        if ($elementType::hasUris()) {
+            $criteria['uri'] = 'not :empty:';
+        }
+
         if (Craft::$app->getIsMultiSite()) {
             $criteria['siteId'] = $siteId;
         }
