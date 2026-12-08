@@ -3,11 +3,16 @@
 namespace craft\feedme\tests\Unit\Fields;
 
 use craft\feedme\fields\Link;
+use craft\feedme\Plugin;
 use craft\feedme\tests\Helpers\FieldServiceFactory;
 use craft\fields\Link as LinkField;
 
 beforeEach(function() {
     $this->service = FieldServiceFactory::create(Link::class, new LinkField(), ['id' => 1, 'siteId' => null, 'setEmptyValues' => false]);
+});
+
+afterEach(function() {
+    Plugin::$plugin->getSettings()->parseTwig = false;
 });
 
 test('legacy mapping returns serialized link data', function() {
@@ -42,6 +47,25 @@ test('legacy mapping keeps the auto-detected link type', function() {
     expect($this->service->parseField())->toBe([
         'value' => 'mailto:person@example.com',
         'type' => 'email',
+    ]);
+});
+
+test('legacy mapping returns Twig shorthand as a string when parseTwig is enabled', function() {
+    // Process only renders Twig shorthand in string values, after every field is parsed.
+    Plugin::$plugin->getSettings()->parseTwig = true;
+    $this->service->fieldInfo = ['node' => 'link'];
+    $this->service->feedData = ['link' => 'https://example.com/{slug}'];
+
+    expect($this->service->parseField())->toBe('https://example.com/{slug}');
+});
+
+test('legacy mapping normalizes braces when parseTwig is disabled', function() {
+    $this->service->fieldInfo = ['node' => 'link'];
+    $this->service->feedData = ['link' => 'https://example.com/{slug}'];
+
+    expect($this->service->parseField())->toBe([
+        'value' => 'https://example.com/{slug}',
+        'type' => 'url',
     ]);
 });
 

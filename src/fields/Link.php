@@ -6,6 +6,7 @@ use Cake\Utility\Hash;
 use craft\feedme\base\Field;
 use craft\feedme\base\FieldInterface;
 use craft\feedme\helpers\DataHelper;
+use craft\feedme\Plugin;
 use craft\fields\Link as LinkField;
 
 /**
@@ -97,11 +98,18 @@ class Link extends Field implements FieldInterface
             return null;
         }
 
+        $value = (string)$value;
+
+        // Process renders Twig shorthand after every field is parsed, but only in strings
+        if (str_contains($value, '{') && Plugin::$plugin->service->getConfig('parseTwig', $this->feed['id'])) {
+            return $value;
+        }
+
         // Craft detects the link type from a string, but only normalizes the value (such as
         // adding `https://`) when it's given the type
-        $link = $this->field->normalizeValue((string)$value, $this->element);
+        $link = $this->field->normalizeValue($value, $this->element);
 
-        return $this->serializeLink($link ? ['type' => $link->getType(), 'value' => (string)$value] : null);
+        return $this->serializeLink($link ? ['type' => $link->getType(), 'value' => $value] : null);
     }
 
     /**
