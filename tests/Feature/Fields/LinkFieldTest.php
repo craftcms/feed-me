@@ -826,6 +826,56 @@ it('imports a Link field on a Commerce variant', function() {
     expect($variant->getFieldValue($linkField->handle)?->getUrl())->toBe('https://example.com/a');
 });
 
+it('moves assets uploaded for a Link field on a new Commerce variant once it’s saved', function() {
+    // Feed Me only reports saving the product, so assets uploaded for its new variants stayed in
+    // the temporary upload folder, without the field they're matched by
+    $importedId = new PlainText(['name' => 'Imported ID', 'handle' => 'importedId' . StringHelper::randomString(6)]);
+    Craft::$app->getFields()->saveField($importedId);
+
+    $assetLayout = new FieldLayout(['type' => AssetElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $assetLayout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($importedId)]);
+    $assetLayout->setTabs([$tab]);
+    $volume = volumeWithUrls(['fieldLayout' => $assetLayout]);
+
+    [$linkField, $elements] = assetLinkSetup($volume, $importedId->handle);
+    $linkField->name = 'Manual';
+    $linkField->handle = 'manual' . StringHelper::randomString(6);
+    Craft::$app->getFields()->saveField($linkField);
+    $elements['asset']['node'] = 'variants/fileId';
+    $elements['asset']['url']['node'] = 'variants/fileUrl';
+    $elements['asset']['options']['folderPath'] = 'downloads/{id}';
+
+    $filename = 'manual-' . StringHelper::randomString(6) . '.txt';
+    $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/' . $filename;
+    FileHelper::writeToFile($tempFile, 'manual');
+
+    try {
+        importProduct(productType([$linkField]), [
+            'variant-' . $linkField->handle => [
+                'field' => LinkField::class,
+                'fields' => ['type' => ['node' => 'variants/type']],
+                'elements' => $elements,
+            ],
+        ], [
+            'title' => 'Thing',
+            'variants/0/sku' => 'THING-2',
+            'variants/0/price' => '10',
+            'variants/0/type' => 'asset',
+            'variants/0/fileId' => '700',
+            'variants/0/fileUrl' => 'https://example.com/' . $filename,
+        ]);
+    } finally {
+        @unlink($tempFile);
+    }
+
+    $variant = VariantElement::find()->sku('THING-2')->status(null)->one();
+    $asset = AssetElement::find()->id($variant->getFieldValue($linkField->handle)?->getElement()?->id)->status(null)->one();
+    expect($asset?->volumeId)->toBe($volume->id);
+    expect($asset->getFolder()->path)->toBe("downloads/$variant->id/");
+    expect($asset->getFieldValue($importedId->handle))->toBe('700');
+});
+
 it('only matches products of the product types a link type allows', function() {
     // Product link types' sources weren't applied, so a product of any type could be linked
     $createProduct = function(ProductType $productType, string $title) {

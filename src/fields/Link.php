@@ -4,6 +4,7 @@ namespace craft\feedme\fields;
 
 use Cake\Utility\Hash;
 use Craft;
+use craft\base\Element as BaseElement;
 use craft\db\Table;
 use craft\elements\Asset as AssetElement;
 use craft\elements\Category as CategoryElement;
@@ -527,20 +528,36 @@ class Link extends Field implements FieldInterface
             self::$_assetsToMove = new WeakMap();
 
             Event::on(Process::class, Process::EVENT_STEP_AFTER_ELEMENT_SAVE, function(FeedProcessEvent $event) {
-                if ($event->element && isset(self::$_assetsToMove[$event->element])) {
-                    $moves = self::$_assetsToMove[$event->element];
-                    unset(self::$_assetsToMove[$event->element]);
-
-                    foreach ($moves as $move) {
-                        self::_moveTempAsset($event->element, $move);
-                    }
+                if ($event->element) {
+                    self::_moveTempAssets($event->element);
                 }
             });
+        }
+
+        if (!isset(self::$_assetsToMove[$element])) {
+            // Feed Me only reports saving the element it imports, but nested elements like a product's variants
+            // are saved along with it, so also move the assets once the element itself is saved
+            $element->on(BaseElement::EVENT_AFTER_SAVE, fn(Event $event) => self::_moveTempAssets($event->sender));
         }
 
         $moves = self::$_assetsToMove[$element] ?? [];
         $moves[] = $move;
         self::$_assetsToMove[$element] = $moves;
+    }
+
+    /**
+     * Moves the assets uploaded to the temporary upload folder for an element, now that it's saved.
+     *
+     * @param mixed $element
+     */
+    private static function _moveTempAssets($element): void
+    {
+        $moves = self::$_assetsToMove[$element] ?? [];
+        unset(self::$_assetsToMove[$element]);
+
+        foreach ($moves as $move) {
+            self::_moveTempAsset($element, $move);
+        }
     }
 
     /**
