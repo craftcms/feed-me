@@ -183,6 +183,70 @@ it('passes element nodes to a Link field in a Content Block field', function() {
     expect(linkedElementId($parsed['fields'][$linkField->handle] ?? null))->toBe($entry->id);
 });
 
+it('passes nodes to a Link field in a Matrix field in a Content Block field', function() {
+    // Content Block fields only collected the nodes mapped directly to a Matrix field's sub-fields,
+    // so a Link field in it didn't receive any of its nodes.
+    $siteId = Craft::$app->getSites()->getPrimarySite()->id;
+    $section = ElementFactory::createSection([
+        'siteSettings' => [$siteId => new Section_SiteSettings([
+            'siteId' => $siteId,
+            'hasUrls' => true,
+            'uriFormat' => 'news/{slug}',
+        ])],
+    ]);
+    $entry = ElementFactory::createEntry(['sectionId' => $section->id, 'typeId' => $section->getEntryTypes()[0]->id, 'slug' => 'linked-entry']);
+
+    $fieldsService = Craft::$app->getFields();
+    $linkField = new LinkField(['name' => 'Button', 'handle' => 'button' . StringHelper::randomString(6), 'types' => ['url', 'entry']]);
+    $fieldsService->saveField($linkField);
+
+    $blockType = new EntryType(['name' => 'Block', 'handle' => 'block' . StringHelper::randomString(6), 'hasTitleField' => false, 'titleFormat' => 'Block']);
+    $blockLayout = new FieldLayout(['type' => EntryElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $blockLayout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($linkField)]);
+    $blockLayout->setTabs([$tab]);
+    $blockType->setFieldLayout($blockLayout);
+    Craft::$app->getEntries()->saveEntryType($blockType);
+
+    $matrixField = new MatrixField(['name' => 'Blocks', 'handle' => 'blocks' . StringHelper::randomString(6)]);
+    $matrixField->setEntryTypes([$blockType]);
+    $fieldsService->saveField($matrixField);
+
+    $layout = new FieldLayout(['type' => ContentBlockElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
+    $tab->setElements([new CustomField($matrixField)]);
+    $layout->setTabs([$tab]);
+
+    $blockField = new ContentBlockField(['name' => 'Block', 'handle' => 'block' . StringHelper::randomString(6)]);
+    $blockField->setFieldLayout($layout);
+    $fieldsService->saveField($blockField);
+
+    $service = FieldServiceFactory::create(ContentBlock::class, $fieldsService->getFieldById($blockField->id), ['id' => 1, 'siteId' => null, 'setEmptyValues' => false]);
+    $service->fieldInfo = [
+        'fields' => [
+            $matrixField->handle => [
+                'field' => MatrixField::class,
+                'blocks' => [
+                    $blockType->handle => [
+                        'fields' => [
+                            $linkField->handle => [
+                                'field' => LinkField::class,
+                                'fields' => ['type' => ['node' => 'block/blocks/type']],
+                                'elements' => ['entry' => ['node' => 'block/blocks/slug', 'options' => ['match' => 'slug']]],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ],
+    ];
+    $service->feedData = ['block/blocks/0/type' => 'entry', 'block/blocks/0/slug' => 'linked-entry'];
+
+    $blocks = $service->parseField()['fields'][$matrixField->handle] ?? [];
+
+    expect(linkedElementId(reset($blocks)['fields'][$linkField->handle] ?? null))->toBe($entry->id);
+});
+
 it('uploads a new file rather than taking over an asset with the same filename', function() {
     // Uploads reused any file with the same name in the folder, and then set the reused asset's
     // match field to the new identifier, so two links pointed at the first file, and it could no

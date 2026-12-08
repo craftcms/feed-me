@@ -146,7 +146,13 @@ class ContentBlock extends Field implements FieldInterface
                 Hash::extract($subFieldInfo, 'elements.{*}.url.node'),
             );
 
-            $nestedBlockNodes = Hash::extract($subFieldInfo, 'blocks.{*}.{*}.{*}.node');
+            // A Matrix field's sub-fields can have nested nodes too, like a Link field's
+            $nestedBlockNodes = array_merge(
+                Hash::extract($subFieldInfo, 'blocks.{*}.{*}.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.fields.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.elements.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.elements.{*}.url.node'),
+            );
 
             if ($nestedBlockNodes) {
                 foreach ($nestedBlockNodes as $nestedBlockNode) {
