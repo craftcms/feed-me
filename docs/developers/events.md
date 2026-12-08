@@ -112,6 +112,20 @@ Event::on(Process::class, Process::EVENT_AFTER_PROCESS_FEED, function(FeedProces
 });
 ```
 
+### The `stepBeforeParseContent` event
+
+Triggered for each feed item after an existing element has been matched and before its attributes and custom fields are parsed.
+
+```php
+use craft\feedme\events\FeedProcessEvent;
+use craft\feedme\services\Process;
+use yii\base\Event;
+
+Event::on(Process::class, Process::EVENT_STEP_BEFORE_PARSE_CONTENT, function(FeedProcessEvent $event) {
+
+});
+```
+
 ### The `stepBeforeElementMatch` event
 
 Triggered for each feed item, plugins can get notified before existing elements are tried to be matched.
