@@ -5,6 +5,11 @@ namespace craft\feedme\tests\Feature\Fields;
 use Closure;
 use Craft;
 use craft\base\Element;
+use craft\commerce\elements\Product as ProductElement;
+use craft\commerce\elements\Variant as VariantElement;
+use craft\commerce\models\ProductType;
+use craft\commerce\models\ProductTypeSite;
+use craft\commerce\Plugin as Commerce;
 use craft\elements\Asset as AssetElement;
 use craft\elements\conditions\entries\EntryCondition;
 use craft\elements\conditions\entries\SectionConditionRule;
@@ -136,6 +141,36 @@ function withOtherSite(Closure $test): void
             $this->_isMultiSiteWithTrashed = false;
         })->call(Craft::$app);
     }
+}
+
+/**
+ * Returns a Commerce product type with URLs, whose variants have the given fields.
+ */
+function productType(array $variantFields = []): ProductType
+{
+    $siteId = Craft::$app->getSites()->getPrimarySite()->id;
+    $productType = new ProductType([
+        'name' => 'Things',
+        'handle' => 'things' . StringHelper::randomString(6),
+        'hasVariantTitleField' => false,
+        'variantTitleFormat' => '{sku}',
+    ]);
+    $productType->setSiteSettings([$siteId => new ProductTypeSite([
+        'siteId' => $siteId,
+        'hasUrls' => true,
+        'uriFormat' => 'things/{slug}',
+        'template' => 'things/_product',
+    ])]);
+
+    $layout = new FieldLayout(['type' => VariantElement::class]);
+    $tab = new FieldLayoutTab(['layout' => $layout, 'name' => 'Content']);
+    $tab->setElements(array_map(fn($field) => new CustomField($field), $variantFields));
+    $layout->setTabs([$tab]);
+    $productType->getBehavior('variantFieldLayout')->setFieldLayout($layout);
+
+    Commerce::getInstance()->getProductTypes()->saveProductType($productType);
+
+    return $productType;
 }
 
 it('links to a matched element on the feed’s site', function() {
@@ -701,6 +736,30 @@ it('only matches entries in a custom source the link type allows', function() {
         // The project config isn't rolled back with the DB transaction
         Craft::$app->getProjectConfig()->remove($configPath);
     }
+});
+
+it('only matches products of the product types a link type allows', function() {
+    // Product link types' sources weren't applied, so a product of any type could be linked
+    $createProduct = function(ProductType $productType, string $title) {
+        $product = new ProductElement(['typeId' => $productType->id, 'title' => $title]);
+        $product->setVariants([new VariantElement(['sku' => StringHelper::randomString(8), 'basePrice' => 10])]);
+        Craft::$app->getElements()->saveElement($product);
+
+        return $product;
+    };
+    $otherType = productType();
+    $allowedType = productType();
+    $createProduct($otherType, 'Elsewhere');
+    $allowed = $createProduct($allowedType, 'Allowed');
+
+    $field = new LinkField([
+        'types' => ['url', 'product'],
+        'typeSettings' => ['product' => ['sources' => ['productType:' . $allowedType->uid]]],
+    ]);
+    $elements = ['product' => ['node' => 'title', 'options' => ['match' => 'title']]];
+
+    expect(linkService($field, $elements, ['type' => 'product', 'title' => 'Elsewhere'])->parseField())->toBeNull();
+    expect(linkedElementId(linkService($field, $elements, ['type' => 'product', 'title' => 'Allowed'])->parseField()))->toBe($allowed->id);
 });
 
 it('uses the mapped value as is when the element identifier is empty', function() {
