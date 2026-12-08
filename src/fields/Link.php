@@ -603,7 +603,8 @@ class Link extends Field implements FieldInterface
     {
         $elementType = self::_elementType($linkType);
         [$sourceKind, $table, $param] = match (true) {
-            is_a($elementType, AssetElement::class, true) => ['volume', Table::VOLUMES, 'volumeId'],
+            // On Craft 6, an Asset link type's element type is a parent class of `craft\elements\Asset`
+            $linkType instanceof AssetLinkType => ['volume', Table::VOLUMES, 'volumeId'],
             is_a($elementType, EntryElement::class, true) => ['section', Table::SECTIONS, 'sectionId'],
             is_a($elementType, CategoryElement::class, true) => ['group', Table::CATEGORYGROUPS, 'groupId'],
             is_a($elementType, 'craft\commerce\elements\Product', true) => ['productType', '{{%commerce_producttypes}}', 'typeId'],
