@@ -471,8 +471,16 @@ class CommerceProduct extends Element
                     continue;
                 }
 
+                // A field without a node of its own (e.g. a Link field) has nodes for its sub-fields, like a Link
+                // field's type, value, and the element it links to
+                $subFieldNodes = array_merge(
+                    Hash::extract($fieldInfo, 'fields.{*}.node'),
+                    Hash::extract($fieldInfo, 'elements.{*}.node'),
+                    Hash::extract($fieldInfo, 'elements.{*}.url.node'),
+                );
+
                 // Find the node in the feed (stripped of indexes) that matches what's stored in field mapping
-                if ($feedPath === $node) {
+                if ($feedPath === $node || ($node === null && in_array($feedPath, $subFieldNodes, true))) {
                     // Store this information, so we can parse the field data later
                     if (!isset($variantData[$variantIndex][$fieldHandle])) {
                         $variantData[$variantIndex][$fieldHandle] = $fieldInfo;

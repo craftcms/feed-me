@@ -175,6 +175,36 @@ function productType(array $variantFields = []): ProductType
     return $productType;
 }
 
+/**
+ * Imports a row as a new Commerce product, with a variant mapped from `variants/sku` and `variants/price`.
+ */
+function importProduct(ProductType $productType, array $fieldMapping, array $row): void
+{
+    $feed = new FeedModel([
+        'name' => 'Product feed',
+        'feedUrl' => 'https://example.com/feed.json',
+        'feedType' => 'json',
+        'elementType' => ProductElement::class,
+        'elementGroup' => [ProductElement::class => $productType->id],
+        'passkey' => 'test',
+        'fieldMapping' => [
+            'title' => ['attribute' => true, 'node' => 'title', 'default' => ''],
+            'variant-sku' => ['attribute' => true, 'node' => 'variants/sku', 'default' => ''],
+            'variant-basePrice' => ['attribute' => true, 'node' => 'variants/price', 'default' => ''],
+        ] + $fieldMapping,
+        'fieldUnique' => ['title' => 1],
+        'duplicateHandle' => ['add'],
+        'updateSearchIndexes' => true,
+    ]);
+
+    $process = Plugin::$plugin->getProcess();
+    $processedElementIds = [];
+    $process->beforeProcessFeed($feed, [$row]);
+    $settings = $process->getFeedSettings($feed, [$row]);
+    $process->processFeed(0, $settings, $processedElementIds, $row);
+    $process->afterProcessFeed($settings, $feed, $processedElementIds);
+}
+
 it('links to a matched element on the feed’s site', function() {
     // Given a bare element ID, Craft links to the element on the current site, which is the
     // primary site during an import, so elements that only exist on the feed's site weren't found.
@@ -772,6 +802,28 @@ it('doesn’t link to an asset without a URL in a custom source', function() {
     } finally {
         Craft::$app->getProjectConfig()->remove($configPath);
     }
+});
+
+it('imports a Link field on a Commerce variant', function() {
+    // Variants only collected the data for a field's own node, and a Link field has none
+    $linkField = new LinkField(['name' => 'Button', 'handle' => 'button' . StringHelper::randomString(6), 'types' => ['url']]);
+    Craft::$app->getFields()->saveField($linkField);
+
+    importProduct(productType([$linkField]), [
+        'variant-' . $linkField->handle => [
+            'field' => LinkField::class,
+            'fields' => ['type' => ['node' => 'variants/type'], 'value' => ['node' => 'variants/value']],
+        ],
+    ], [
+        'title' => 'Thing',
+        'variants/0/sku' => 'THING-1',
+        'variants/0/price' => '10',
+        'variants/0/type' => 'url',
+        'variants/0/value' => 'https://example.com/a',
+    ]);
+
+    $variant = VariantElement::find()->sku('THING-1')->status(null)->one();
+    expect($variant->getFieldValue($linkField->handle)?->getUrl())->toBe('https://example.com/a');
 });
 
 it('only matches products of the product types a link type allows', function() {

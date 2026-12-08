@@ -7,6 +7,7 @@
 - Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
 - Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
 - Fixed a bug where Link fields in Matrix fields within Content Block fields weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
+- Fixed a bug where Link fields on Commerce variants weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
 
 ## 6.19.0 - 2026-11-25
 
