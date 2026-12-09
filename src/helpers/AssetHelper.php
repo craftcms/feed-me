@@ -310,7 +310,7 @@ class AssetHelper
     {
         $uploadedAssets = [];
 
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         $tempFeedMePath = self::createTempFeedMePath();
 
@@ -387,7 +387,7 @@ class AssetHelper
         $uploadedAssets = [];
         $fetchedImageWithExtension = '';
 
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         $tempFeedMePath = self::createTempFeedMePath();
 
