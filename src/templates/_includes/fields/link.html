@@ -23,7 +23,7 @@
 {# Flat mapping saved before Link fields had a dedicated parser - show it against the Value sub-field #}
 {% set legacyMapping = not hash_get(feed.fieldMapping, prefixPath|join('.') ~ '.fields') ? hash_get(feed.fieldMapping, prefixPath|join('.')) : null %}
 
-<tr class="complex-field complex-field-header">
+<tr class="complex-field complex-field-header"{% if matrixDepth ?? false %} style="--matrix-depth: {{ matrixDepth }}"{% endif %}>
     <td class="col-field" colspan="3">
         <div class="field">
             <div class="heading">

@@ -33,7 +33,7 @@
     {% set classes = classes|merge([ 'element-sub-field' ]) %}
 {% endif %}
 
-<tr class="{{ classes|join(' ') }}">
+<tr class="{{ classes|join(' ') }}"{% if matrixDepth ?? false %} style="--matrix-depth: {{ matrixDepth }}"{% endif %}>
     <td class="col-field">
         <div class="field">
             {% if isSubElementField %}
@@ -251,6 +251,7 @@
 
                 fieldClass: fieldClass,
                 feedData: feedData,
+                matrixDepth: matrixDepth ?? null,
             } only %}
         {% endfor %}
     {% endif %}

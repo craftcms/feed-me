@@ -425,10 +425,6 @@ body.ltr .table-feed-me .thin.action {
       background: darken(#fafafa, 4%);
     }
 
-    & + .complex-field-header {
-      display: none;
-    }
-
     .col-field {
       padding-left: 13px;
     }
@@ -453,6 +449,40 @@ body.ltr .table-feed-me .thin.action {
     & + tr:not(.inner-matrix) {
       box-shadow: 0px -1px 0px 0px var(--gray-100);
     }
+  }
+
+  // A tab header right under its block header repeats it
+  .matrix-block-header + .matrix-tab-header {
+    display: none;
+  }
+
+  // A tab header is a sub-heading of its block, so it shouldn't look like a block header
+  .matrix-tab-header {
+    td {
+      background: transparent;
+    }
+
+    .col-field .field > .heading > label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--gray-500);
+    }
+  }
+
+  // Rows inside a nested Matrix get --matrix-depth: indent them, with a guide line per level
+  tr[style*='--matrix-depth'] > td.col-field {
+    $step: 18px;
+    padding-left: calc(13px + var(--matrix-depth) * #{$step});
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0 ($step * 0.5 - 1px),
+      var(--gray-300) ($step * 0.5 - 1px) ($step * 0.5 + 1px),
+      transparent ($step * 0.5 + 1px) $step
+    );
+    background-size: calc(var(--matrix-depth) * #{$step}) 100%;
+    background-repeat: no-repeat;
   }
 }
 
