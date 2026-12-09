@@ -78,3 +78,18 @@ it('uses the author default', function() {
 
     expect($this->service->parseAttribute($feedData, 'authorIds', $feedMapping))->toBeNull();
 });
+
+it('parses a date attribute mapped without a date format', function(string $attribute) {
+    // Mappings built outside the control panel can leave out `options.match`.
+    // https://github.com/craftcms/feed-me/issues/1655
+    $date = $this->service->parseAttribute(['date' => '03/04/2018'], $attribute, ['attribute' => true, 'node' => 'date']);
+
+    expect($date->format('Y-m-d'))->toBe('2018-03-04');
+})->with(['postDate', 'expiryDate']);
+
+it('parses a date attribute with its date format', function(string $attribute) {
+    $fieldInfo = ['attribute' => true, 'node' => 'date', 'options' => ['match' => 'world']];
+    $date = $this->service->parseAttribute(['date' => '03/04/2018'], $attribute, $fieldInfo);
+
+    expect($date->format('Y-m-d'))->toBe('2018-04-03');
+})->with(['postDate', 'expiryDate']);

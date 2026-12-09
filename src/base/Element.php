@@ -391,12 +391,7 @@ abstract class Element extends Component implements ElementInterface
      */
     protected function parseDateAttribute($value, $formatting): ?DateTime
     {
-        if (empty($formatting)) {
-            $dateValue = DateHelper::parseString($value);
-        } else {
-            $dateValue = DateHelper::parseString($value, $formatting);
-        }
-
+        $dateValue = DateHelper::parseString($value, $formatting ?? 'auto');
         if ($dateValue instanceof Carbon) {
             $dateValue = $dateValue->toDateTime();
         }
