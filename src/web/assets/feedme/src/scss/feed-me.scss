@@ -113,17 +113,10 @@ body.ltr .table-feed-me .thin.action {
     width: 25%;
   }
 
-  // Field rows' labels sit a little lower. Headers keep the padding they're centred with.
-  tr:not(.complex-field-header) > td.col-field {
-    padding-block-start: 10px;
-  }
-
-  td.col-field .field.instructions {
-    line-height: 18px;
-  }
-
-  td.col-map .field .heading {
-    font-size: 11px;
+  td.col-field,
+  td.col-map,
+  td.col-default {
+    padding-block: 0.75em;
   }
 
   td.col-map .field {
@@ -147,13 +140,9 @@ body.ltr .table-feed-me .thin.action {
     }
   }
 
-  // Subtle lines between rows, but not around cards, which have their own border
+  // Subtle lines between rows, at every level, but not above a card, which has its own border
   > tbody > tr + tr:not(.matrix-card-row) > td {
     box-shadow: inset 0 1px var(--gray-100);
-  }
-
-  > tbody > .matrix-card-row + tr > td {
-    box-shadow: none;
   }
 
   // Rows don't highlight on hover: each cell keeps its own background
@@ -210,14 +199,8 @@ body.ltr .table-feed-me .thin.action {
 }
 
 // Some extra styles for Selectize, so its a bit more inline with Craft itself
-.feedme-mapping .selectize.select .selectize-control {
-  box-shadow: none;
-  background: none;
-  max-width: 100%;
-
-  &:after {
-    display: none;
-  }
+.feedme-mapping .selectize.select .selectize-control:after {
+  display: none;
 }
 
 .feedme-mapping .selectize.select .selectize-control .selectize-input {
@@ -340,7 +323,6 @@ body.ltr .table-feed-me .thin.action {
 
 .feedme-mapping .field-extra-settings .element-groups {
   margin-top: 5px;
-  display: inline-flex;
   display: none;
 }
 
@@ -423,11 +405,6 @@ body.ltr .table-feed-me .thin.action {
 
 .feedme-mapping {
   .complex-field {
-    td {
-      --hover-bg-color: #fafafa;
-      background: #fafafa;
-    }
-
     .col-field {
       padding-left: 13px;
     }
@@ -451,15 +428,6 @@ body.ltr .table-feed-me .thin.action {
   }
 
   .complex-field-header {
-    td {
-      --hover-bg-color: #{darken(#fafafa, 4%)};
-      background: darken(#fafafa, 4%);
-    }
-
-    .col-field {
-      padding-left: 8px;
-    }
-
     .col-field .field > .heading {
       font-size: 14px;
     }
@@ -470,14 +438,6 @@ body.ltr .table-feed-me .thin.action {
     }
   }
 
-  .inner-matrix {
-    background-color: darken(#fafafa, 2%);
-
-    & + tr:not(.inner-matrix, .matrix-card-row) {
-      box-shadow: 0px -1px 0px 0px var(--gray-100);
-    }
-  }
-
   // A tab header right under its block header repeats it
   .matrix-block-header + .matrix-tab-header {
     display: none;
@@ -485,16 +445,6 @@ body.ltr .table-feed-me .thin.action {
 
   // A tab header is a sub-heading of its block, so it shouldn't look like a block header
   .matrix-tab-header {
-    td {
-      --hover-bg-color: transparent;
-      background: transparent;
-    }
-
-    // Lined up with the field labels under it, as it has no toggle to make room for
-    td.col-field {
-      padding-left: 12px;
-    }
-
     .col-field .field > .heading > div:first-child {
       font-size: 11px;
       font-weight: 600;
@@ -513,8 +463,8 @@ body.ltr .table-feed-me .thin.action {
 
   .matrix-card {
     // From the card's content edge to the page table's edge: the outer card's margin and
-    // border, plus a nested card's margin and border per level
-    --matrix-card-inset: calc(7px * var(--matrix-depth) + 4px);
+    // border, plus a nested card's margin and border per level. Keep in step with the margins.
+    --matrix-card-inset: calc(9px * var(--matrix-depth) + 4px);
     --matrix-card-inner-radius: calc(var(--large-border-radius) - 1px);
     // The header's corners, which reach past the card's border to the cell's edge
     --matrix-card-header-radius: calc(
@@ -575,8 +525,6 @@ body.ltr .table-feed-me .thin.action {
       border-spacing: 0;
 
       > tbody > tr {
-        background-color: transparent;
-
         // The page table's column widths, which it gets from its header
         > td.col-field,
         > td.col-default {
@@ -608,6 +556,11 @@ body.ltr .table-feed-me .thin.action {
         box-shadow: inset 0 -1px var(--hairline-color);
         vertical-align: middle;
 
+        // Room for the toggle, which pulls in a little
+        &.col-field {
+          padding-left: 8px;
+        }
+
         // Centred in the row, so it doesn't need a field heading's pull-up
         .field > .heading {
           margin-block-start: 0;
@@ -624,22 +577,12 @@ body.ltr .table-feed-me .thin.action {
         }
       }
 
-      // A line between rows, but not under a line the header or a tab heading already draws
-      > tbody > tr + tr > td {
-        box-shadow: inset 0 1px var(--gray-100);
-      }
-
+      // No row line under a line the header or a tab heading already draws
       > tbody > tr:first-child + tr > td,
       > tbody > tr:first-child + .matrix-tab-header + tr > td,
       > tbody > .matrix-tab-header + tr > td {
         box-shadow: none;
       }
-    }
-
-    // Sub-field rows take the card's background
-    .complex-field:not(:first-child) > td {
-      --hover-bg-color: transparent;
-      background: transparent;
     }
 
     .matrix-card {
