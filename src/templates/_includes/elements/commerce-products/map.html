@@ -55,8 +55,8 @@
         type: 'select',
         options: [
             { label: 'Don’t import'|t('feed-me'), value: '' },
-            { label: 'Enabled', value: '1' },
-            { label: 'Disabled', value: '0' },
+            { label: 'Enabled'|t('app'), value: '1' },
+            { label: 'Disabled'|t('app'), value: '0' },
         ],
     },
 }, {
@@ -76,8 +76,8 @@
         type: 'select',
         options: [
             { label: 'Don’t import'|t('feed-me'), value: '' },
-            { label: 'Enabled', value: '1' },
-            { label: 'Disabled', value: '0' },
+            { label: 'Enabled'|t('app'), value: '1' },
+            { label: 'Disabled'|t('app'), value: '0' },
         ],
     },
 }, {
@@ -98,6 +98,13 @@
     name: 'Price',
     handle: 'variant-basePrice',
     required: true,
+    default: {
+        type: 'text',
+    },
+}, {
+    name: 'Promotional Price',
+    handle: 'variant-basePromotionalPrice',
+    required: false,
     default: {
         type: 'text',
     },
@@ -196,9 +203,9 @@
 
 <table class="feedme-mapping data fullwidth collapsible">
     <thead>
-        <th>{{ 'Field'|t('feed-me') }}</th>
+        <th>{{ 'Field'|t('app') }}</th>
         <th>{{ 'Feed Element'|t('feed-me') }}</th>
-        <th>{{ 'Default Value'|t('feed-me') }}</th>
+        <th>{{ 'Default Value'|t('app') }}</th>
     </thead>
     <tbody>
         {% for field in fields %}
@@ -216,9 +223,9 @@
 
 <table class="feedme-mapping data fullwidth collapsible">
     <thead>
-        <th>{{ 'Field'|t('feed-me') }}</th>
+        <th>{{ 'Field'|t('app') }}</th>
         <th>{{ 'Feed Element'|t('feed-me') }}</th>
-        <th>{{ 'Default Value'|t('feed-me') }}</th>
+        <th>{{ 'Default Value'|t('app') }}</th>
     </thead>
     <tbody>
         {% for field in fieldsVariants %}
@@ -245,19 +252,21 @@
         {% else %}
             <table class="feedme-mapping data fullwidth collapsible">
                 <thead>
-                    <th>{{ 'Field'|t('feed-me') }}</th>
+                    <th>{{ 'Field'|t('app') }}</th>
                     <th>{{ 'Feed Element'|t('feed-me') }}</th>
-                    <th>{{ 'Default Value'|t('feed-me') }}</th>
+                    <th>{{ 'Default Value'|t('app') }}</th>
                 </thead>
                 <tbody>
                     {% for layoutField in tab.getElements()|filter(e => e is instance of('craft\\fieldlayoutelements\\CustomField')) %}
-                        {% set field = layoutField.getField() %}
-                        {% set fieldClass = craft.feedme.fields.getRegisteredField(className(field)) %}
-                        {% set template = fieldClass.getMappingTemplate() %}
+                        {% set field = craft.feedme.fields.getFieldFromLayoutElement(layoutField) %}
+                        {% if field %}
+                            {% set fieldClass = craft.feedme.fields.getRegisteredField(className(field)) %}
+                            {% set template = fieldClass.getMappingTemplate() %}
 
-                        {% set variables = { name: field.name, handle: field.handle, feed: feed, feedData: feedData, field: field, fieldClass: fieldClass } %}
+                            {% set variables = { name: field.name, handle: field.handle, feed: feed, feedData: feedData, field: field, fieldClass: fieldClass } %}
 
-                        {% include template ignore missing with variables only %}
+                            {% include template ignore missing with variables only %}
+                        {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -280,20 +289,22 @@
         {% else %}
             <table class="feedme-mapping data fullwidth collapsible">
                 <thead>
-                    <th>{{ 'Field'|t('feed-me') }}</th>
+                    <th>{{ 'Field'|t('app') }}</th>
                     <th>{{ 'Feed Element'|t('feed-me') }}</th>
-                    <th>{{ 'Default Value'|t('feed-me') }}</th>
+                    <th>{{ 'Default Value'|t('app') }}</th>
                 </thead>
                 <tbody>
                     {% for layoutField in tab.getElements()|filter(e => e is instance of('craft\\fieldlayoutelements\\CustomField')) %}
-                        {% set field = layoutField.getField() %}
-                        {% set fieldClass = craft.feedme.fields.getRegisteredField(className(field)) %}
-                        {% set template = fieldClass.getMappingTemplate() %}
-                        {% set handle = 'variant-' ~ field.handle %}
+                        {% set field = craft.feedme.fields.getFieldFromLayoutElement(layoutField) %}
+                        {% if field %}
+                            {% set fieldClass = craft.feedme.fields.getRegisteredField(className(field)) %}
+                            {% set template = fieldClass.getMappingTemplate() %}
+                            {% set handle = 'variant-' ~ field.handle %}
 
-                        {% set variables = { name: field.name, handle: handle, feed: feed, feedData: feedData, field: field, fieldClass: fieldClass } %}
+                            {% set variables = { name: field.name, handle: handle, feed: feed, feedData: feedData, field: field, fieldClass: fieldClass } %}
 
-                        {% include template ignore missing with variables only %}
+                            {% include template ignore missing with variables only %}
+                        {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -317,15 +328,19 @@
 
 {% for tab in productTabs %}
     {% for layoutField in tab.getElements()|filter(e => e is instance of('craft\\fieldlayoutelements\\CustomField')) %}
-        {% set field = layoutField.getField() %}
-        {% set uniqueFields = uniqueFields|merge([{ name: field.name, handle: field.handle, type: className(field) }]) %}
+        {% set field = craft.feedme.fields.getFieldFromLayoutElement(layoutField) %}
+        {% if field %}
+            {% set uniqueFields = uniqueFields|merge([{ name: field.name, handle: field.handle, type: className(field) }]) %}
+        {% endif %}
     {% endfor %}
 {% endfor %}
 
 {% for tab in variantTabs %}
     {% for layoutField in tab.getElements()|filter(e => e is instance of('craft\\fieldlayoutelements\\CustomField')) %}
-        {% set field = layoutField.getField() %}
-        {% set uniqueFields = uniqueFields|merge([{ name: field.name, handle: 'variant-' ~ field.handle, type: className(field) }]) %}
+        {% set field = craft.feedme.fields.getFieldFromLayoutElement(layoutField) %}
+        {% if field %}
+            {% set uniqueFields = uniqueFields|merge([{ name: field.name, handle: 'variant-' ~ field.handle, type: className(field) }]) %}
+        {% endif %}
     {% endfor %}
 {% endfor %}
 

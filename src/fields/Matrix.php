@@ -7,6 +7,7 @@ use craft\elements\Entry;
 use craft\feedme\base\Field;
 use craft\feedme\base\FieldInterface;
 use craft\feedme\helpers\DataHelper;
+use craft\feedme\helpers\FieldHelper;
 use craft\feedme\Plugin;
 use craft\fields\Matrix as MatrixField;
 use craft\helpers\ArrayHelper;
@@ -17,6 +18,11 @@ use craft\helpers\ArrayHelper;
  */
 class Matrix extends Field implements FieldInterface
 {
+    /**
+     * Matches the block index of a node path: its first numeric segment after the first one.
+     */
+    private const BLOCK_INDEX_PATTERN = '/^(.+?\/)(\d+)(\/|$)/';
+
     // Properties
     // =========================================================================
 
@@ -95,9 +101,16 @@ class Matrix extends Field implements FieldInterface
                 // Swap out the node-path stored in the field-mapping info, because
                 // it'll be generic MatrixBlock/Images not MatrixBlock/0/Images/0 like we need
                 $subFieldInfo['node'] = $nodePath;
+                $subFeedData = $this->feedData;
+
+                // Element sub-fields (e.g. an asset's caption) are looked up by the block's index, so give
+                // the field only this block's data, re-indexed to match
+                if (Hash::get($subFieldInfo, 'fields') || Hash::get($subFieldInfo, 'nativeFields')) {
+                    [$subFeedData, $subFieldInfo['node']] = $this->_getBlockFeedData($nodePath);
+                }
 
                 // Parse each field via their own fieldtype service
-                $parsedValue = $this->_parseSubField($this->feedData, $subFieldHandle, $subFieldInfo, $blockHandle);
+                $parsedValue = $this->_parseSubField($subFeedData, $subFieldHandle, $subFieldInfo, $blockHandle);
 
                 // Finish up with the content, also sort out cases where there's array content
                 if (isset($fieldData[$key]) && is_array($fieldData[$key])) {
@@ -219,9 +232,11 @@ class Matrix extends Field implements FieldInterface
             }
         }
 
-        // if there's nothing in the prepped data, return null, as if mapping doesn't exist
+        // if there's nothing in the prepped data,
+        // if setEmptyValues is on, return an empty array so that existing blocks are removed,
+        // otherwise return null, as if mapping doesn't exist
         if (empty($preppedData)) {
-            return null;
+            return $this->feed['setEmptyValues'] ? [] : null;
         }
 
         $expanded = Hash::expand($preppedData);
@@ -230,17 +245,19 @@ class Matrix extends Field implements FieldInterface
         $index = 1;
         $resultBlocks = [];
         foreach ($expanded as $blockData) {
-            // if all the fields are empty and setEmptyValues is off, ignore the block
+            // if all the fields are empty and setEmptyValues is off and there's no title or slug being set, ignore the block
             if (
                 !empty(array_filter(
-                    $blockData['fields'],
+                    $blockData['fields'] ?? [],
                     fn($value) => (
                         (is_string($value) && !empty($value)) ||
                         (is_array($value) && !empty(array_filter($value))) ||
                         is_bool($value) ||
-                        is_numeric($value)
+                        is_numeric($value) ||
+                        is_object($value) // this is used by e.g. Date field where a Carbon object can be returned
                     )
-                ))
+                )) ||
+                (!empty($blockData['title']) || !empty($blockData['slug']))
             ) {
                 $resultBlocks['new' . $index++] = $blockData;
             }
@@ -254,6 +271,74 @@ class Matrix extends Field implements FieldInterface
     // =========================================================================
 
     /**
+     * Returns the feed data for the block a node path belongs to, with the block re-indexed as the first item,
+     * along with the node path re-indexed to match.
+     *
+     * Element fields resolve their sub-field values (e.g. an asset's caption) by the first index in the node path,
+     * e.g. 3 for `MatrixBlock/3/Images/0/url`, but the sub-field values are fetched from every block that has
+     * them, so the index only lines up when every block has the same type. Limiting the data to the one block
+     * keeps them in step.
+     *
+     * Data without an index (e.g. a sub-field mapped alongside the element field rather than within it, or to a
+     * node outside the Matrix field) isn't tied to any one block, so every block gets it. The exception is a delimited
+     * list, which is picked from by the block's index, so the earlier blocks' values are dropped.
+     *
+     * @param string $nodePath
+     * @return array
+     */
+    private function _getBlockFeedData(string $nodePath): array
+    {
+        $blockIndex = $this->_getBlockIndex($nodePath) ?? 0;
+        $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
+        $blockData = [];
+
+        foreach ($this->feedData as $path => $value) {
+            $pathIndex = $this->_getBlockIndex($path);
+
+            if ($pathIndex === $blockIndex) {
+                $blockData[$this->_resetBlockIndex($path)] = $value;
+            } elseif ($pathIndex === null) {
+                // The block is now the first one, so its value must be the first in a delimited list too
+                if ($blockIndex > 0 && is_string($value) && str_contains($value, $delimiter)) {
+                    $values = array_slice(explode($delimiter, $value), $blockIndex);
+
+                    if (!$values) {
+                        continue;
+                    }
+
+                    $value = implode($delimiter, $values);
+                }
+
+                $blockData[$path] = $value;
+            }
+        }
+
+        return [$blockData, $this->_resetBlockIndex($nodePath)];
+    }
+
+    /**
+     * Returns the block index of a node path: its first numeric segment after the first, or null if there isn't one.
+     *
+     * @param string $nodePath
+     * @return int|null
+     */
+    private function _getBlockIndex(string $nodePath): ?int
+    {
+        return preg_match(self::BLOCK_INDEX_PATTERN, $nodePath, $matches) ? (int)$matches[2] : null;
+    }
+
+    /**
+     * Sets the block index of a node path to 0.
+     *
+     * @param string $nodePath
+     * @return string
+     */
+    private function _resetBlockIndex(string $nodePath): string
+    {
+        return preg_replace(self::BLOCK_INDEX_PATTERN, '${1}0$3', $nodePath, 1);
+    }
+
+    /**
      * Get block's key
      *
      * @param array $nodePathSegments
@@ -263,17 +348,7 @@ class Matrix extends Field implements FieldInterface
      */
     private function _getBlockKey(array $nodePathSegments, string $blockHandle, string $fieldHandle): string
     {
-        $blockIndex = Hash::get($nodePathSegments, 1);
-
-        if (!is_numeric($blockIndex)) {
-            // Try to check if its only one-level deep (only importing one block type)
-            // which is particularly common for JSON.
-            $blockIndex = Hash::get($nodePathSegments, 2);
-
-            if (!is_numeric($blockIndex)) {
-                $blockIndex = 0;
-            }
-        }
+        $blockIndex = $this->_getBlockIndex(implode('/', $nodePathSegments)) ?? 0;
 
         return $blockIndex . '.' . $blockHandle . '.' . $fieldHandle;
     }
@@ -373,7 +448,7 @@ class Matrix extends Field implements FieldInterface
      * @return array
      * @throws \yii\base\InvalidConfigException
      */
-    private function _getEntryTypeFields(MatrixField $field): array
+    private function _getEntryTypeFields($field): array
     {
         $fields = [];
         if (!empty($entryTypes = $field->getEntryTypes())) {
@@ -410,7 +485,7 @@ class Matrix extends Field implements FieldInterface
         // mock the nested matrix entry so that the assets field can correctly resolve dynamic path that contains owner in it
         // e.g. {owner.slug}
         // see https://github.com/craftcms/feed-me/issues/1477 for more details
-        if ($blockHandle !== null && $subField instanceof \craft\fields\Assets) {
+        if ($blockHandle !== null && is_a(FieldHelper::fieldClass($subField), \craft\fields\Assets::class, true)) {
             $mockNestedEntry = new Entry();
             $mockNestedEntry->primaryOwnerId = $this->element->id;
             $mockNestedEntry->ownerId = $this->element->id;

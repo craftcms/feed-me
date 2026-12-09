@@ -111,6 +111,25 @@ class Categories extends Field implements FieldInterface
             $groupId = Db::idByUid('{{%categorygroups}}', $groupUid);
         }
 
+        // In multi-site, there's currently no way to query across all sites - we use the current site
+        // See https://github.com/craftcms/cms/issues/2854
+        if (Craft::$app->getIsMultiSite()) {
+            if ($targetSiteId) {
+                $criteria['siteId'] = Craft::$app->getSites()->getSiteByUid($targetSiteId)->id;
+            } elseif ($feedSiteId) {
+                $criteria['siteId'] = $feedSiteId;
+            } else {
+                $criteria['siteId'] = Craft::$app->getSites()->getCurrentSite()->id;
+            }
+        }
+
+        if ($groupId) {
+            $criteria['groupId'] = $groupId;
+        }
+
+        $criteria['status'] = null;
+        $criteria['limit'] = $limit;
+
         $foundElements = [];
 
         foreach ($value as $dataValue) {
@@ -135,25 +154,8 @@ class Categories extends Field implements FieldInterface
 
             $query = CategoryElement::find();
 
-            // In multi-site, there's currently no way to query across all sites - we use the current site
-            // See https://github.com/craftcms/cms/issues/2854
-            if (Craft::$app->getIsMultiSite()) {
-                if ($targetSiteId) {
-                    $criteria['siteId'] = Craft::$app->getSites()->getSiteByUid($targetSiteId)->id;
-                } elseif ($feedSiteId) {
-                    $criteria['siteId'] = $feedSiteId;
-                } else {
-                    $criteria['siteId'] = Craft::$app->getSites()->getCurrentSite()->id;
-                }
-            }
-
-            if ($groupId) {
-                $criteria['groupId'] = $groupId;
-            }
-
-            $criteria['status'] = null;
-            $criteria['limit'] = $limit;
-            $criteria[$match] = Db::escapeParam($dataValue);
+            // prep the $dataValue for matching
+            $criteria[$match] = DataHelper::prepValueForElementMatch($dataValue);
 
             Craft::configure($query, $criteria);
 
@@ -230,7 +232,7 @@ class Categories extends Field implements FieldInterface
      * @param BaseRelationField|null $field
      * @return array
      */
-    public static function getMatchFields(FeedModel $feed, ?BaseRelationField $field = null): array
+    public static function getMatchFields(FeedModel $feed, $field = null): array
     {
         // The field will be null e.g. when importing into a categories group with maintain hierarchy turned on;
         // in that case, there's the option to select a parent;
@@ -240,7 +242,11 @@ class Categories extends Field implements FieldInterface
             if (!$categoryGroup) {
                 return FieldHelper::getAllUniqueIdFields();
             }
-            $fieldLayout = Craft::$app->getFields()->getLayoutById($categoryGroup->fieldLayoutId);
+
+            $fieldLayout = null;
+            if ($categoryGroup->fieldLayoutId) {
+                $fieldLayout = Craft::$app->getFields()->getLayoutById($categoryGroup->fieldLayoutId);
+            }
             if (!$fieldLayout) {
                 return FieldHelper::getAllUniqueIdFields();
             }
@@ -252,10 +258,15 @@ class Categories extends Field implements FieldInterface
                 return FieldHelper::getAllUniqueIdFields();
             }
             // otherwise get the layout for the group selected in the field's settings
-            return array_filter(
-                FieldHelper::getElementLayoutByField($field::class, $field) ?? [],
-                fn($field) => FieldHelper::fieldCanBeUniqueId($field)
-            );
+            $group = FieldHelper::getCategorySourcesByField($field);
+            if (!$group) {
+                return FieldHelper::getAllUniqueIdFields();
+            }
+
+            $fieldLayout = Craft::$app->getFields()->getLayoutById($group->fieldLayoutId);
+            $allowedFields = $fieldLayout?->getCustomFields() ?? [];
+
+            return array_filter($allowedFields, fn($field) => FieldHelper::fieldCanBeUniqueId($field));
         }
     }
 

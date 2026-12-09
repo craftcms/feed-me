@@ -234,7 +234,7 @@ class DataHelper
             // Make sure to wrap in try/catch, as if this is a literal '{' in content somewhere
             // it won't be a field handle tag, causing the Twig Lexer to freak out. We ignore those errors
             try {
-                $value = Craft::$app->getView()->renderObjectTemplate($value, $element);
+                $value = Craft::$app->getView()->renderSandboxedObjectTemplate($value, $element);
             } catch (Throwable $e) {
             }
         }
@@ -264,13 +264,7 @@ class DataHelper
         foreach ($content as $key => $newValue) {
             $existingValue = Hash::get($fields, $key);
 
-            [$existingValue, $newValue] = self::prepDatesForComparison($existingValue, $newValue);
-
-            // If array key & values are already within the existing array
-            if (is_array($newValue) && is_array($existingValue) && Hash::contains($existingValue,$newValue)) {
-                unset($trackedChanges[$key]);
-                continue;
-            }
+            [$existingValue, $newValue] = Plugin::$plugin->process->onCompareContent($content, $element, $key, $existingValue, $newValue);
 
             // Check for simple fields first
             if (self::_compareSimpleValues($fields, $key, $existingValue, $newValue)) {
@@ -359,6 +353,32 @@ class DataHelper
         }
 
         return [$firstValue, $secondValue];
+    }
+
+    /**
+     * Prepares given value for finding an element by it.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function prepValueForElementMatch(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            array_walk($value, fn($v) => Db::escapeParam($v));
+        } elseif (is_string($value)) {
+            $value = Db::escapeParam($value);
+        }
+
+        // ensure that if the value is exactly "or" or "and" (case-insensitive), we escape it too
+        $operators = ['or', 'and'];
+        foreach ($operators as $operator) {
+            if (is_string($value) && strcasecmp($value, $operator) === 0) {
+                $value = "=$value";
+                break;
+            }
+        }
+
+        return $value;
     }
 
     /**

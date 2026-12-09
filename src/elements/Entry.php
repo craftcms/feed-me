@@ -22,6 +22,7 @@ use yii\base\Exception;
 
 /**
  *
+ * @property EntryElement $element
  * @property-read string $mappingTemplate
  * @property-read array $groups
  * @property-write mixed $model
@@ -42,6 +43,14 @@ class Entry extends Element
      * @var string
      */
     public static string $class = EntryElement::class;
+
+    /**
+     * @inheritdoc
+     */
+    public function getName(): string
+    {
+        return Craft::t('app', 'Entry');
+    }
 
     // Templates
     // =========================================================================
@@ -125,8 +134,8 @@ class Entry extends Element
     public function setModel($settings): ElementInterface
     {
         $this->element = new EntryElement();
-        $this->element->sectionId = $settings['elementGroup'][EntryElement::class]['section'];
-        $this->element->typeId = $settings['elementGroup'][EntryElement::class]['entryType'];
+        $this->element->sectionId = (int)$settings['elementGroup'][EntryElement::class]['section'];
+        $this->element->typeId = (int)$settings['elementGroup'][EntryElement::class]['entryType'];
 
         $section = Craft::$app->getEntries()->getSectionById($this->element->sectionId);
         $siteId = Hash::get($settings, 'siteId');
@@ -183,6 +192,26 @@ class Entry extends Element
         }
 
         return $existingElement;
+    }
+
+    public function beforeSave($element, $settings): bool
+    {
+        if (!parent::beforeSave($element, $settings)) {
+            return false;
+        }
+
+        if (!$this->element->postDate && $this->element->enabled) {
+            // Default the post date to the current date/time
+            $this->element->postDate = new DateTime();
+            // ...without the seconds
+            $this->element->postDate->setTimestamp($this->element->postDate->getTimestamp() - ($this->element->postDate->getTimestamp() % 60));
+            // ...unless an expiry date is set in the past
+            if ($this->element->expiryDate && $this->element->postDate >= $this->element->expiryDate) {
+                $this->element->postDate = (clone $this->element->expiryDate)->modify('-1 day');
+            }
+        }
+
+        return true;
     }
 
     // Protected Methods

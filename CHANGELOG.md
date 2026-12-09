@@ -2,12 +2,164 @@
 
 ## Unreleased
 
+- Fixed an error that occurred when an element’s sub-field was mapped to a node that wasn’t in the feed. ([#1799](https://github.com/craftcms/feed-me/pull/1799))
+- Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
+- Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
+
+## 6.19.0 - 2026-11-25
+
+- Added Craft CMS 6 compatibility, via the `craftcms/yii2-adapter` package. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
+- Fixed a bug where saving a feed without an import strategy failed without saying why. ([#1731](https://github.com/craftcms/feed-me/pull/1731))
+
+## 6.18.0 - 2026-11-24
+
+> [!WARNING]
+> Remote assets are now downloaded using Guzzle by default.
+> See [Configuration > Configuration options](https://docs.craftcms.com/feed-me/v6/get-started/configuration.html#configuration-options) for more details.
+
+- Added translations for Arabic, Chinese, Croatian, Czech, Danish, Dutch, English (UK), French, French (Canada), German, German (Switzerland), Greek, Hebrew, Hungarian, Icelandic, Indonesian, Italian, Japanese, Korean, Kyrgyz, Norwegian Bokmål, Norwegian Nynorsk, Persian, Polish, Portuguese, Russian, Slovak, Spanish, Swedish, Thai, Turkish, Ukrainian, and Welsh. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Remote asset downloads now always use Guzzle’s curl handler, even when a custom handler is configured.
+- Remote assets are no longer decompressed when downloaded.
+- Remote asset downloads now only send credentials from `clientOptions` and `config/guzzle.php` when the asset is on the same origin as the feed URL.
+- Remote asset downloads that return an empty response are now treated as failed.
+- Deprecated the `assetDownloadCurl` and `assetDownloadGuzzle` config settings.
+- Remote asset downloads that use `fopen()` now log a deprecation warning.
+- Fixed a bug where a failed asset download could be imported as the asset on subsequent feed runs.
+- Fixed a bug where element type names, option labels, and some messages were always shown in English. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a bug where feed names and the plugin name were translated with the `feed-me` category instead of `site`. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a bug where feed import job descriptions were shown in the language of the user who started the import. ([#1792](https://github.com/craftcms/feed-me/pull/1792))
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-mcxq-jpmm-57v9)
+
+## 6.17.0 - 2026-10-27
+
+- Added support for importing into Mapbox Address fields. ([#1774](https://github.com/craftcms/feed-me/pull/1774))
+- Added the ability to match SolSpace Calendar Events by custom fields. ([#1772](https://github.com/craftcms/feed-me/pull/1772))
+- Fixed an “Integrity Constraint Violation” database error that could occur when importing new elements with nested content. ([#1773](https://github.com/craftcms/feed-me/issues/1773)) 
+
+## 6.16.2 2026-10-26
+
+- Fixed a bug where Link field mappings saved before Feed Me 6.15.0 were ignored. ([#1766](https://github.com/craftcms/feed-me/issues/1766))
+- Fixed a bug where values that don’t parse to a string could no longer be used as unique identifiers, as of 6.15.0. ([#1767](https://github.com/craftcms/feed-me/issues/1767))
+
+## 6.16.1 2026-10-11
+
+- Fixed [medium-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerabilities. (GHSA-g2p2-gwh8-c64r, GHSA-g8mg-7c85-qg77)
+
+## 6.16.0 2026-10-11
+
+> [!WARNING]
+> Feed and asset URLs that resolve to private IP addresses are now rejected, unless their hostname is listed in the `allowedPrivateHosts` config setting.
+> See [Configuration > Example `allowedPrivateHosts`](https://docs.craftcms.com/feed-me/v6/get-started/configuration.html#example-allowedprivatehosts) on how to do that.
+
+- Fixed a [medium-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-v533-4rcx-hc48)
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) missing authorization vulnerability. (GHSA-jq8j-33m8-2rhx)
+
+## 6.15.2 - 2026-09-15
+
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) authorization bypass vulnerability. ([GHSA-h39w-mqrj-63wh](https://github.com/craftcms/feed-me/security/advisories/GHSA-h39w-mqrj-63wh))
+
+## 6.15.1 - 2026-08-28
+
+- Fixed a bug where importing into an assets field that doesn’t have “All volumes” selected and doesn’t restrict uploads to a single location would throw an error. ([#1764](https://github.com/craftcms/feed-me/pull/1764))
+
+## 6.15.0 - 2026-08-25
+
+- Added support for importing into Craft’s native Link field. ([#1757](https://github.com/craftcms/feed-me/pull/1757))
+- Removed the Feed Me specific “Clear pending job queue” utility. ([#1759](https://github.com/craftcms/feed-me/pull/1759))
+- Fixed a bug where importing into an Asset field by ID only searched the default upload volume, not all volumes the field has access to. ([#1755](https://github.com/craftcms/feed-me/pull/1755))
+- Fixed a bug where entries created via the Entries field mapping might not get a Post Date set under specific circumstances. ([#1755](https://github.com/craftcms/feed-me/pull/1755))
+- Fixed a bug where a “No stock value was present” error was logged for Commerce Product variants even when the Stock field was set to “Don’t import”. ([#1760](https://github.com/craftcms/feed-me/pull/1760))
+- Fixed a bug where users trying to use a URL field as a unique identifier would get an error since Craft 5.4.10.1. ([#1756](https://github.com/craftcms/feed-me/pull/1756))
+- Fixed a bug where you couldn’t import text into a native alt field for an asset, but only via an Assets field and the sub-field mechanism. ([#1761](https://github.com/craftcms/feed-me/pull/1761))
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. ([GHSA-wq63-9pmc-5mwx](https://github.com/craftcms/feed-me/security/advisories/GHSA-wq63-9pmc-5mwx))
+
+## 6.14.0 - 2026-07-08
+
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) Remote Code Execution (RCE) vulnerability when the `parseTwig` config setting is enabled. ([GHSA-r7f2-vrpq-8xhm](https://github.com/craftcms/feed-me/security/advisories/GHSA-r7f2-vrpq-8xhm))
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. ([GHSA-xhcc-j4vq-7qvh](https://github.com/craftcms/feed-me/security/advisories/GHSA-xhcc-j4vq-7qvh))
+
+## 6.13.0.1 - 2026-05-28
+
+- Fixed changelog.
+
+## 6.13.0 - 2026-05-27
+
+- Feed Me now requires Craft 5.8.0+.
+- Added the ability to import into a Content Block type field, including inside of a one-level deep Matrix field. ([#1711](https://github.com/craftcms/feed-me/pull/1711))
+- Added the ability to map Commerce Products and Variants relation fields, so they work like other relation fields. ([#1736](https://github.com/craftcms/feed-me/pull/1736))
+- You can now match Commerce Product values based on a default SKU. ([#1736](https://github.com/craftcms/feed-me/pull/1736))
+- Improved the performance of importing relational fields in my scenarios. ([#1743](https://github.com/craftcms/feed-me/pull/1743))
+- Feed logs now display the data and time in the user’s preferred timezone. ([#1744](https://github.com/craftcms/feed-me/pull/1744))
+- Fixed a bug where importing addresses might fail if the address had an expected format. ([#1737](https://github.com/craftcms/feed-me/pull/1737))
+- Fixed a bug where, if you queued up multiple feeds and one of them didn’t have any data, the feeds after it wouldn’t get processed. ([#1738](https://github.com/craftcms/feed-me/pull/1738))
+- Fixed a bug where feed logging would get the previous feed’s name under certain circumstances. ([#1738](https://github.com/craftcms/feed-me/pull/1738))
+- Fixed a bug where importing assets could apply metadata to the incorrect assets in the feed are URLs, or they are base64 encoded data. ([#1739](https://github.com/craftcms/feed-me/pull/1739))
+- Fixed a bug where importing custom fields on an Address might not be imported. ([#1741](https://github.com/craftcms/feed-me/pull/1741))
+- Fixes a bug where importing into an Entries field with `maintainHierarchy` enabled would lose previously found entries if they existed on a site other than the current one. ([#1742](https://github.com/craftcms/feed-me/pull/1742))
+
+## 6.12.0 - 2026-05-20
+
+- Added the `allowPathInPaginationUrl` config setting. ([#1710](https://github.com/craftcms/feed-me/pull/1710))
+- Fixed a bug where imported entries weren’t getting post dates on Craft 5.10+. ([#1735](https://github.com/craftcms/feed-me/issues/1735))
+- Fixed a bug where new assets could be created when “Replace existing asset” was selected for an Assets field. ([#1704](https://github.com/craftcms/feed-me/issues/1704)) 
+- Fixed a bug where some nested Matrix entries weren’t getting imported. ([#1707](https://github.com/craftcms/feed-me/issues/1707)) 
+
+## 6.11.0 - 2025-10-30
+
+- Multiple feeds queued via a single CLI command are now processed sequentially, even if they’re batched. ([#1695](https://github.com/craftcms/feed-me/issues/1695))
+- Feed Me CLI commands now support Craft’s `--isolated` flag to ensure they execute in one environment in a multi-compute setup. ([#1676](https://github.com/craftcms/feed-me/issues/1676))
+- Fixed a PHP error that could occur on the field mapping screen if you have a feed that references an asset as a default value for an asset field, and that asset was deleted. ([#1699](https://github.com/craftcms/feed-me/pull/1699))
+- Fixed a bug where section names that had characters like `&` in them were getting double encoded. ([#1693](https://github.com/craftcms/feed-me/pull/1693))
+
+## 6.10.2 - 2025-10-23
+
+- Fixed an error that could occur when setting up mappings if a field had been deleted, but not removed from the field layout. ([#1687](https://github.com/craftcms/feed-me/pull/1687))
+- Fixed a bug where some imported assets would end up with a double file extension. ([#1688](https://github.com/craftcms/feed-me/pull/1688))
+- Fixed a bug where `setEmptyValues` wasn’t being respected for Matrix Blocks in some scenarios. ([#1689](https://github.com/craftcms/feed-me/pull/1689))
+
+## 6.10.1 - 2025-08-27
+
+- Fixed a PHP error that would occur on the feed mapping page on some installations. ([#1678](https://github.com/craftcms/feed-me/pull/1678))
+- Fixed a PHP error that could occur on the feed mapping page when processing an entry type that has an entries field linked to a single. ([#1675](https://github.com/craftcms/feed-me/pull/1675))
+
+## 6.10.0 - 2025-08-15
+
+- Added support for importing into Craft’s native Alternative Text field for Assets. ([#1470](https://github.com/craftcms/feed-me/pull/1460))
+- Added support for importing into Craft’s native Address field. ([#1470](https://github.com/craftcms/feed-me/pull/1460))
+- Added the ability to map the Promotional Price when importing Commerce Products. ([#1665](https://github.com/craftcms/feed-me/pull/1665))
+- Added `craft\feedme\base\Field::populateNativeFields()`.
+- Added `craft\feedme\events\RegisterFeedMeFieldsEvent::$nativeFields`.
+- Added `craft\feedme\fieldlayoutelements\addresses\AddressField`.
+- Added `craft\feedme\fieldlayoutelements\addresses\FullNameField`.
+- Added `craft\feedme\fieldlayoutelements\addresses\LatLongField`.
+- Added `craft\feedme\fieldlayoutelements\assets\Alt`.
+- Added `craft\feedme\fieldlayoutelements\users\Addresses`.
+- Added `craft\feedme\services\Fields::EVENT_BEFORE_PARSE_NATIVE_FIELD`.
+- Added `craft\feedme\services\Fields::EVENT_AFTER_PARSE_NATIVE_FIELD`.
+- Added `craft\feedme\services\Fields::getRegisteredNativeField()`.
+- Added `craft\feedme\services\Fields::getRegisteredNativeFields()`.
+- Added `craft\feedme\services\Fields::parseNativeField()`.
+- Fixed a bug where you could not import Commerce Variant data into a field that specified Product Type sources. ([#1652](https://github.com/craftcms/feed-me/pull/1652))
+- Fixed a bug where feed data could differ when running the feed with debugging enabled. ([#1670](https://github.com/craftcms/feed-me/pull/1670))
+- Fixed a PHP error that could occur when importing an array of elements into a related field when using the Debug option. ([#1667](https://github.com/craftcms/feed-me/pull/1667))
+
+## 6.9.0 - 2025-08-10
+
+- Added a `Process::EVENT_COMPARE_CONTENT` to give plugins a chance to manipulate feed data before any content comparison is done. ([#1623](https://github.com/craftcms/feed-me/pull/1623))
+- Added support for importing custom options to the Radio Buttons and Checkboxes field types. ([#1658](https://github.com/craftcms/feed-me/pull/1658))
 - Fixed an error that could occur when running a feed with nothing to process. ([#1611](https://github.com/craftcms/feed-me/pull/1611))
 - Fixed a bug where duplicate users could get created when importing entry authors with a matching email address. ([#1612](https://github.com/craftcms/feed-me/pull/1612))
 - Fixed a bug where importing into a Matrix field with “Use default value” selected, subfields could use the default value in certain scenarios. ([#1613](https://github.com/craftcms/feed-me/pull/1613))
 - Fixed a bug that could occur on PostgreSQL when using the `setEmptyValues` feed setting. ([#1620](https://github.com/craftcms/feed-me/pull/1620))
 - Fixed a bug that could occur when saving empty ("") values if `compareContent` and “Set Empty Values” were both enabled. ([#1621](https://github.com/craftcms/feed-me/pull/1621))
 - Fixed a bug that could occur when importing into a Matrix field with no blocks. ([#1622](https://github.com/craftcms/feed-me/pull/1622))
+- Fixed a bug that would happen when matching elements on the keywords `and` and `or`. ([#1629](https://github.com/craftcms/feed-me/pull/1629))
+- Fixes a bug where importing _only_ a title for a Matrix entry would result in that nested entry not being imported. ([#1630](https://github.com/craftcms/feed-me/pull/1630))
+- Fixed a bug where custom Guzzle configuration would not be respected when processing a feed. ([#1647](https://github.com/craftcms/feed-me/pull/1647))
+- Fixed an issue that could occur when running garbage collection before importing a feed when using PostgreSQL. ([#1632](https://github.com/craftcms/feed-me/pull/1632))
+- Fixed a regression that happened in 5.3.0 where imports into relational field would not remove existing relations if it was required. ([#1623](https://github.com/craftcms/feed-me/pull/1623))
+- Fixed a regression where `EVENT_BEFORE_PROCESS_FEED` was called once per batch and not once per page. ([#1628](https://github.com/craftcms/feed-me/pull/1628))
+- Fixed a regression where the feed name prefix was no longer showing up in the Logs tab in the Control Panel. ([#1660](https://github.com/craftcms/feed-me/pull/1660))
 
 ## 6.8.0 - 2025-03-14
 - 

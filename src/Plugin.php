@@ -16,10 +16,12 @@ use craft\feedme\services\Process;
 use craft\feedme\services\Service;
 use craft\feedme\web\twig\Extension;
 use craft\feedme\web\twig\variables\FeedMeVariable;
+use craft\helpers\Db;
 use craft\helpers\UrlHelper;
 use craft\services\Gc;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
+use DateTime;
 use yii\base\Event;
 use yii\di\Instance;
 use yii\queue\Queue;
@@ -63,7 +65,7 @@ class Plugin extends \craft\base\Plugin
     }
 
     public string $minVersionRequired = '4.4.8';
-    public string $schemaVersion = '5.1.1';
+    public string $schemaVersion = '5.14.0';
     public bool $hasCpSettings = true;
     public bool $hasCpSection = true;
 
@@ -125,7 +127,7 @@ class Plugin extends \craft\base\Plugin
 
     public function getPluginName(): string
     {
-        return Craft::t('feed-me', $this->getSettings()->pluginName);
+        return Craft::t('site', $this->getSettings()->pluginName);
     }
 
     /**
@@ -170,7 +172,6 @@ class Plugin extends \craft\base\Plugin
                 'feed-me/feeds/run/<feedId:\d+>' => 'feed-me/feeds/run-feed',
                 'feed-me/feeds/status/<feedId:\d+>' => 'feed-me/feeds/status-feed',
                 'feed-me/logs' => 'feed-me/logs/logs',
-                'feed-me/utilities' => ['template' => 'feed-me/utilities/index'],
                 'feed-me/settings/general' => 'feed-me/base/settings',
             ]);
         });
@@ -193,7 +194,20 @@ class Plugin extends \craft\base\Plugin
             Gc::EVENT_RUN,
             function(Event $event) {
                 $this->getLogs()->prune();
+                $this->_deleteStaleSequences();
             }
         );
+    }
+
+    /**
+     * Delete stale feed processing sequences.
+     *
+     * @return void
+     * @throws \yii\db\Exception
+     */
+    private function _deleteStaleSequences(): void
+    {
+        $condition = ['<', 'timestamp', Db::prepareDateForDb(new DateTime('2 weeks ago'))];
+        Db::delete('{{%feedme_sequences}}', $condition);
     }
 }

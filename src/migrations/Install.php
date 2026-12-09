@@ -28,6 +28,7 @@ class Install extends Migration
 
     protected function createTables(): void
     {
+        $this->archiveTableIfExists('{{%feedme_feeds}}');
         $this->createTable('{{%feedme_feeds}}', [
             'id' => $this->primaryKey(),
             'name' => $this->string()->notNull(),
@@ -54,6 +55,7 @@ class Install extends Migration
         ]);
 
         // @see \craft\feedme\migrations\m240611_134740_create_logs_table
+        $this->archiveTableIfExists('{{%feedme_logs}}');
         $this->createTable('{{%feedme_logs}}', [
             'id' => $this->bigPrimaryKey(),
             'level' => $this->integer(),
@@ -65,6 +67,19 @@ class Install extends Migration
 
         $this->createIndex('idx_log_level', '{{%feedme_logs}}', 'level');
         $this->createIndex('idx_log_category', '{{%feedme_logs}}', 'category');
+
+
+        $this->archiveTableIfExists('{{%feedme_sequences}}');
+        $this->createTable('{{%feedme_sequences}}', [
+            'id' => $this->primaryKey(),
+            'key' => $this->string()->notNull(),
+            'feedId' => $this->integer()->notNull(),
+            'options' => $this->text(),
+            'timestamp' => $this->dateTime()->notNull(),
+        ]);
+
+        $this->createIndex('idx_sequence_key', '{{%feedme_sequences}}', 'key');
+        $this->createIndex('idx_sequence_feedId', '{{%feedme_sequences}}', 'feedId');
     }
 
     protected function removeTables(): void

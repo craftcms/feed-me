@@ -9,6 +9,7 @@
 {% set required = required ?? null %}
 {% set attribute = attribute ?? null %}
 {% set field = field ?? null %}
+{% set nativeField = nativeField ?? null %}
 {% set fieldClass = fieldClass ?? null %}
 
 {# Variables to help with fetching value/defaults and namespacing. Should provide an array that reflects the #}
@@ -21,8 +22,8 @@
 {% set optionsPath = path|join('.') ~ '.options' %}
 
 {% set namespace = 'fieldMapping[' ~ namespacePath ~ ']' %}
-{% set value = hash_get(feed.fieldMapping, nodePath) %}
-{% set defaultValue = hash_get(feed.fieldMapping, defaultPath) %}
+{% set value = legacyNode ?? hash_get(feed.fieldMapping, nodePath) %}
+{% set defaultValue = legacyDefault ?? hash_get(feed.fieldMapping, defaultPath) %}
 
 {% set classes = classes ?? [] %}
 {% set elementFields = elementFields ?? null %}
@@ -73,6 +74,10 @@
 
                         {% if field and fieldClass %}
                             <input type="text" name="field" value="{{ className(field) }}">
+                        {% endif %}
+
+                        {% if nativeField and fieldClass %}
+                            <input type="text" name="nativeField" value="{{ className(nativeField) }}">
                         {% endif %}
                     {% endblock %}
                 {% endnamespace %}
@@ -178,7 +183,10 @@
                             {% set elements = [] %}
 
                             {% for elementId in defaultValue %}
-                                {% set elements = elements|merge([ craft.app.elements.getElementById(elementId) ]) %}
+                                {% set element = craft.app.elements.getElementById(elementId) %}
+                                {% if element is not empty %}
+                                    {% set elements = elements|merge([element]) %}
+                                {% endif %}
                             {% endfor %}
 
                             {{ forms.elementSelectField({
@@ -204,26 +212,43 @@
 {% block elementFields %}
     {% if field is defined and elementFields|length %}
         {% for elementField in elementFields %}
-            {% set fieldClass = craft.feedme.fields.getRegisteredField(className(elementField)) %}
-            {% set template = fieldClass.getMappingTemplate() %}
+            {% set elementFieldHandle = elementField['handle'] ?? elementField['attribute'] ?? '' %}
+            {% set nativeField = false %}
 
-            {% if parentPath is defined %}
-                {% set path = parentPath|merge([ 'fields', elementField.handle ]) %}
+            {# Craft 6 fields extend CraftCms\Cms\Field\Field #}
+            {% if elementField is instance of('craft\\base\\Field') or elementField is instance of('CraftCms\\Cms\\Field\\Field') %}
+                {% set fieldClass = craft.feedme.fields.getRegisteredField(className(elementField)) %}
+                {% if parentPath is defined %}
+                    {% set path = parentPath|merge([ 'fields', elementFieldHandle ]) %}
+                {% else %}
+                    {% set path = [ handle, 'fields', elementFieldHandle ] %}
+                {% endif %}
+                {% set nativeField = false %}
             {% else %}
-                {% set path = [ handle, 'fields', elementField.handle ] %}
+                {% set fieldClass = craft.feedme.fields.getRegisteredNativeField(className(elementField)) %}
+                {% if parentPath is defined %}
+                    {% set path = parentPath|merge([ 'nativeFields', elementFieldHandle ]) %}
+                {% else %}
+                    {% set path = [ handle, 'nativeFields', elementFieldHandle ] %}
+                {% endif %}
+                {% set nativeField = true %}
             {% endif %}
+
+            {% set template = fieldClass.getMappingTemplate() %}
 
             {# Be smart about what we include to child field templates #}
             {% include template ignore missing with {
-                name: elementField.name,
-                handle: elementField.handle,
-                instructionHandle: elementField.handle,
+                name: elementField['name'] ?? elementField['label'] ?? '',
+                handle: elementFieldHandle,
+                instructionHandle: elementFieldHandle,
                 isSubElementField: true,
                 path: path,
 
                 feed: feed,
                 feedData: feedData,
-                field: elementField,
+                field: nativeField ? null : elementField,
+                nativeField: nativeField ? elementField : null,
+
                 fieldClass: fieldClass,
                 feedData: feedData,
             } only %}

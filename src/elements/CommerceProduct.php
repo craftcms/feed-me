@@ -56,6 +56,14 @@ class CommerceProduct extends Element
     public static string $class = ProductElement::class;
 
     /**
+     * @inheritdoc
+     */
+    public function getName(): string
+    {
+        return Craft::t('feed-me', 'Commerce Product');
+    }
+
+    /**
      * @var bool
      * @since x.x.x
      */
@@ -156,11 +164,20 @@ class CommerceProduct extends Element
      */
     public function getGroups(): array
     {
-        if (Commerce::getInstance()) {
-            return Commerce::getInstance()->getProductTypes()->getEditableProductTypes();
+        $commerce = Commerce::getInstance();
+
+        if (!$commerce) {
+            return [];
         }
 
-        return [];
+        $productTypes = $commerce->getProductTypes();
+
+        // Commerce 6 renamed getEditableProductTypes() to getCreatableProductTypes()
+        if (method_exists($productTypes, 'getCreatableProductTypes')) {
+            return $productTypes->getCreatableProductTypes();
+        }
+
+        return $productTypes->getEditableProductTypes();
     }
 
     /**
@@ -627,7 +644,11 @@ class CommerceProduct extends Element
 
             // What if the `stock` key wasn't in the import data?
             if (is_null($stock)) {
-                Plugin::error(sprintf('No stock value was present in the import data for %s.', $variant->sku));
+                // Only log an error if we don't have stock value, but the stock was mapped and not set to 'noimport'
+                $variantMapping = Hash::get($event->feed, 'fieldMapping.variants');
+                if (isset($variantMapping['stock']['node']) && $variantMapping['stock']['node'] !== 'noimport') {
+                    Plugin::error(sprintf('No stock value was present in the import data for %s.', $variant->sku));
+                }
 
                 continue;
             }

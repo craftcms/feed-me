@@ -16,6 +16,7 @@ use craft\feedme\Plugin;
 use craft\fields\Assets as AssetsField;
 use craft\helpers\Db;
 use craft\helpers\Json;
+use craft\helpers\StringHelper;
 use craft\helpers\UrlHelper;
 
 /**
@@ -87,13 +88,17 @@ class Assets extends Field implements FieldInterface
         $upload = Hash::get($this->fieldInfo, 'options.upload');
         $conflict = Hash::get($this->fieldInfo, 'options.conflict');
         $fields = Hash::get($this->fieldInfo, 'fields');
+        $nativeFields = Hash::get($this->fieldInfo, 'nativeFields');
         $node = Hash::get($this->fieldInfo, 'node');
         $nodeKey = $this->getArrayKeyFromNode($node);
 
-        // Get folder id's for connecting
-        $folderIds = $this->field->resolveDynamicPathToFolderId($this->element);
-
-        if (!$folderIds) {
+        // by default, don't narrow down by folder IDs
+        $folderIds = null;
+        // if the field is restricted to a specific folder, use only that folder ID
+        if ($this->field->restrictLocation) {
+            $folderIds = $this->field->resolveDynamicPathToFolderId($this->element);
+        } else {
+            // otherwise get folder IDs in all the volumes that are allowed by the field
             if (is_array($folders)) {
                 foreach ($folders as $folder) {
                     [, $uid] = explode(':', $folder);
@@ -106,13 +111,12 @@ class Assets extends Field implements FieldInterface
                         ->where(['volumeId' => $volumeId])
                         ->column();
 
-                    $folderIds = array_merge($folderIds, $ids);
+                    $folderIds = array_merge($folderIds ?? [], $ids);
                 }
-            } elseif ($folders === '*') {
-                $folderIds = null;
             }
         }
 
+        $allowedKinds = $this->_getAllowedKinds($settings);
         $foundElements = [];
         $urlsToUpload = [];
         $base64ToUpload = [];
@@ -186,7 +190,11 @@ class Assets extends Field implements FieldInterface
                         // if we can determine the extension of the remote file, use that extension
                         $remoteUrlExtension = AssetHelper::getRemoteUrlExtension($urlsToUpload[$key]['value']);
                         if (!empty($remoteUrlExtension)) {
-                            $filename .= '.' . $remoteUrlExtension;
+                            $localExtension = StringHelper::toLowerCase(pathinfo($filename, PATHINFO_EXTENSION));
+                            if ($localExtension !== $remoteUrlExtension) {
+                                $filename = pathinfo($filename, PATHINFO_FILENAME);
+                                $filename .= '.' . $remoteUrlExtension;
+                            }
                         }
 
                         $urlsToUpload[$key]['newFilename'] = $filename;
@@ -200,7 +208,7 @@ class Assets extends Field implements FieldInterface
 
                 $criteria['status'] = null;
                 $criteria['folderId'] = $folderIds;
-                $criteria['kind'] = $settings['allowedKinds'];
+                $criteria['kind'] = $allowedKinds;
                 $criteria['limit'] = $limit;
 
                 if ($match === 'id') {
@@ -215,8 +223,10 @@ class Assets extends Field implements FieldInterface
 
                 Plugin::info('Search for existing asset with query `{i}`', ['i' => Json::encode($criteria)]);
 
-                $ids = $query->ids();
+                // An empty list means the field's selection condition doesn't allow any file kind
+                $ids = $allowedKinds === [] ? [] : $query->ids();
                 $foundElements = array_merge($foundElements, $ids);
+                $urlsToUpload[$key]['foundElementId'] = !empty($ids) ? reset($ids) : null;
 
                 Plugin::info('Found `{i}` existing assets: `{j}`', ['i' => count($foundElements), 'j' => Json::encode($foundElements)]);
 
@@ -231,23 +241,34 @@ class Assets extends Field implements FieldInterface
 
         if ($upload) {
             if ($urlsToUpload) {
-                foreach ($urlsToUpload as $item) {
+                foreach ($urlsToUpload as $key => $item) {
+                    $folderId = null;
+                    if (
+                        ($conflict == AssetElement::SCENARIO_REPLACE || $conflict == AssetElement::SCENARIO_CREATE) &&
+                        !empty($item['foundElementId'])
+                    ) {
+                        $existingAsset = Craft::$app->getElements()->getElementById($item['foundElementId'], AssetElement::class);
+                        $folderId = $existingAsset?->folderId;
+                    }
+
                     $uploadedElements = AssetHelper::fetchRemoteImage(
                         [$item['value']],
                         $this->fieldInfo,
                         $this->feed,
                         $this->field,
                         $this->element,
-                        null,
+                        $folderId,
                         $item['newFilename']
                     );
-                    $foundElements = array_merge($foundElements, $uploadedElements);
+                    array_splice($foundElements, $key, 0, $uploadedElements);
                 }
             }
 
             if ($base64ToUpload) {
-                $uploadedElements = AssetHelper::createBase64Image($base64ToUpload, $this->fieldInfo, $this->feed, $this->field, $this->element);
-                $foundElements = array_merge($foundElements, $uploadedElements);
+                foreach ($base64ToUpload as $key => $base64) {
+                    $uploadedElement = AssetHelper::createBase64Image([$base64], $this->fieldInfo, $this->feed, $this->field, $this->element);
+                    array_splice($foundElements, $key, 0, $uploadedElement);
+                }
             }
         }
 
@@ -261,6 +282,12 @@ class Assets extends Field implements FieldInterface
             $this->populateElementFields($foundElements, $nodeKey);
         }
 
+        // this is used by the sub-fields of the assets field; not when importing into Asset element directly;
+        // when importing into Asset element directly, src/fieldlayoutelements/assets/Alt.php is used
+        if ($nativeFields) {
+            $this->populateNativeFields($foundElements, $nodeKey);
+        }
+
         $foundElements = array_unique($foundElements);
 
         // Protect against sending an empty array - removing any existing elements
@@ -269,5 +296,57 @@ class Assets extends Field implements FieldInterface
         }
 
         return $foundElements;
+    }
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Returns the file kinds the field allows.
+     *
+     * Craft 6 stores them as File Type rules in the field’s selection condition, rather than in `allowedKinds`.
+     *
+     * @param array|null $settings
+     * @return string[]|null The kinds, which can be empty if the field allows none, or `null` if it allows any kind
+     */
+    private function _getAllowedKinds(?array $settings): ?array
+    {
+        if (is_array($settings) && array_key_exists('allowedKinds', $settings)) {
+            return $settings['allowedKinds'] ?: null;
+        }
+
+        $condition = $this->field->getSelectionCondition();
+
+        return $condition ? $this->_getConditionKinds($condition->getConditionRules()) : null;
+    }
+
+    /**
+     * Returns the file kinds that a selection condition group or rule limits assets to.
+     *
+     * Kinds are intersected across an AND group’s rules and combined across an OR group’s, where any rule that
+     * doesn’t limit kinds leaves the whole OR group unlimited.
+     *
+     * @param object $component
+     * @return string[]|null The kinds, or `null` if it doesn’t limit them
+     */
+    private function _getConditionKinds(object $component): ?array
+    {
+        if (is_a($component, 'CraftCms\Cms\Asset\Conditions\FileTypeConditionRule')) {
+            return $component->getValues() ?: null;
+        }
+
+        if (!is_a($component, 'CraftCms\Cms\Condition\Contracts\ConditionGroupInterface')) {
+            return null;
+        }
+
+        $kinds = array_map(fn($rule) => $this->_getConditionKinds($rule), $component->getRules());
+
+        if (($component->operator->value ?? 'and') === 'or') {
+            return !$kinds || in_array(null, $kinds, true) ? null : array_values(array_unique(array_merge(...$kinds)));
+        }
+
+        $kinds = array_filter($kinds, fn($kind) => $kind !== null);
+
+        return $kinds ? array_values(array_intersect(...$kinds)) : null;
     }
 }

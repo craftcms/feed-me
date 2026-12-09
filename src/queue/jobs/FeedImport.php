@@ -9,8 +9,12 @@ use craft\feedme\datatypes\DataBatcher;
 use craft\feedme\events\FeedProcessEvent;
 use craft\feedme\models\FeedModel;
 use craft\feedme\Plugin;
+use craft\feedme\records\SequencesRecord;
 use craft\feedme\services\Process;
+use craft\helpers\Db;
+use craft\helpers\Json;
 use craft\helpers\Queue;
+use craft\i18n\Translation;
 use craft\queue\BaseBatchedJob;
 use Throwable;
 use yii\queue\RetryableJobInterface;
@@ -119,21 +123,6 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
 
         $data = array_values($data);
 
-        // Fire an 'onBeforeProcessFeed' event
-        $event = new FeedProcessEvent([
-            'feed' => $this->feed,
-            'feedData' => $data,
-        ]);
-
-        Plugin::$plugin->process->trigger(Process::EVENT_BEFORE_PROCESS_FEED, $event);
-
-        if (!$event->isValid) {
-            return new DataBatcher([]);
-        }
-
-        // Allow event to modify the feed data
-        $data = $event->feedData;
-
         return new DataBatcher($data);
     }
 
@@ -165,12 +154,30 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
         $processService = Plugin::$plugin->getProcess();
         $data = array_filter((array)$this->data());
 
+        // we want to set this early (before EVENT_BEFORE_PROCESS_FEED event), or the logging won't be accurate in case there's no data
+        Plugin::$feedName = $this->feed->name;
         if (empty($data)) {
-            Plugin::info('No feed items to process.');
+            Plugin::info("No feed items to process.");
+            $this->maybeProcessSequencedFeeds($this->feed->id);
             return;
         }
-
+      
         if ($this->itemOffset == 0) {
+            // Fire an 'onBeforeProcessFeed' event
+            $event = new FeedProcessEvent([
+                'feed' => $this->feed,
+                'feedData' => $data,
+            ]);
+
+            Plugin::$plugin->process->trigger(Process::EVENT_BEFORE_PROCESS_FEED, $event);
+
+            if (!$event->isValid) {
+                return;
+            }
+
+            // Allow event to modify the feed data
+            $data = $event->feedData;
+
             $processService->beforeProcessFeed($this->feed, $data);
         }
 
@@ -191,12 +198,15 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
                     'feed' => $this->feed,
                     'limit' => $this->limit,
                     'offset' => $this->offset,
+                    'continueOnError' => $this->continueOnError,
                     'processedElementIds' => $this->processedElementIds,
                     'startTime' => $this->startTime,
                 ]));
             } else {
                 // Only perform the afterProcessFeed function after any/all pagination is done
                 $processService->afterProcessFeed($this->_feedSettings, $this->feed, $this->processedElementIds, $this->startTime);
+
+                $this->maybeProcessSequencedFeeds($this->feed->id);
             }
         }
     }
@@ -209,6 +219,54 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
      */
     protected function defaultDescription(): string
     {
-        return Craft::t('feed-me', 'Running {name} feed.', ['name' => $this->feed->name]);
+        return Translation::prep('feed-me', 'Running {name} feed.', ['name' => $this->feed->name]);
+    }
+
+    /**
+     * Check if the feed that was just processed was part of a sequence.
+     * If so, check if there are any other feeds left in the same sequence, and if there are, process the next one.
+     *
+     * @param $id
+     * @return void
+     * @throws \yii\base\InvalidConfigException
+     * @throws \yii\db\Exception
+     */
+    protected function maybeProcessSequencedFeeds($id): void
+    {
+        // find the key of the feed in feedme_sequences table
+        $sequenceKey = SequencesRecord::find()
+            ->select('key')
+            ->where(['feedId' => $id])
+            ->scalar();
+
+        // if there is one, delete the row with the current feed ID from it and then get the next feed key and queue it up
+        if ($sequenceKey) {
+            Db::delete('{{%feedme_sequences}}', ['feedId' => $id, 'key' => $sequenceKey]);
+
+            $nextFeed = SequencesRecord::find()
+                ->select(['feedId', 'options'])
+                ->where(['key' => $sequenceKey])
+                ->orderBy(['id' => SORT_ASC])
+                ->one();
+
+            if ($nextFeed) {
+                $feed = Plugin::getInstance()->getFeeds()->getFeedById($nextFeed['feedId']);
+                $nextFeedId = $nextFeed['feedId'];
+                $options = Json::decode($nextFeed['options']);
+
+                if (!$feed) {
+                    // if we didn't find a feed with this ID, check if we have a next one
+                    Plugin::error("Invalid feed ID: $nextFeedId");
+                    $this->maybeProcessSequencedFeeds($nextFeedId);
+                } else {
+                    Queue::push(new FeedImport([
+                        'feed' => $feed,
+                        'limit' => $options['limit'],
+                        'offset' => $options['offset'],
+                        'continueOnError' => $options['continueOnError'],
+                    ]));
+                }
+            }
+        }
     }
 }

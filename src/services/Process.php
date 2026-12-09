@@ -5,15 +5,18 @@ namespace craft\feedme\services;
 use Cake\Utility\Hash;
 use Craft;
 use craft\base\Component;
+use craft\base\ElementInterface as CraftElementInterface;
 use craft\elements\User;
 use craft\errors\ShellCommandException;
 use craft\feedme\base\ElementInterface;
+use craft\feedme\events\CompareContentEvent;
 use craft\feedme\events\FeedProcessEvent;
 use craft\feedme\helpers\DataHelper;
 use craft\feedme\helpers\DuplicateHelper;
 use craft\feedme\models\FeedModel;
 use craft\feedme\Plugin;
 use craft\helpers\App;
+use craft\helpers\ArrayHelper;
 use craft\helpers\FileHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
@@ -30,6 +33,12 @@ class Process extends Component
     public const EVENT_STEP_BEFORE_ELEMENT_SAVE = 'onStepBeforeElementSave';
     public const EVENT_STEP_AFTER_ELEMENT_SAVE = 'onStepElementSave';
     public const EVENT_AFTER_PROCESS_FEED = 'onAfterProcessFeed';
+
+    /**
+     * @event CompareContentEvent The event that is triggered before content is compared to check for changes.
+     * @since 5.12.0
+     */
+    public const EVENT_COMPARE_CONTENT = 'onCompareContent';
 
 
     // Properties
@@ -76,6 +85,14 @@ class Process extends Component
             $gc = Craft::$app->getGc();
             $gc->deleteAllTrashed = true;
             $gc->run(true);
+
+            // close DB connection so that \PDO::ATTR_EMULATE_PREPARES is set back to false;
+            // https://github.com/yiisoft/yii2/blob/2.0.52/framework/db/pgsql/QueryBuilder.php#L225
+            // this caused an SQL error when using pgsql and attempting to match existing elements
+            // based on e.g. title that consists of only a number;
+            // "SQLSTATE[42883]: Undefined function: 7 ERROR: operator does not exist: character varying = bigint LINE 8"
+            // "HINT: No operator matches the given name and argument types. You might need to add explicit type casts."
+            Craft::$app->getDb()->close();
         } else {
             Plugin::getInstance()->getLogs()->prune();
         }
@@ -161,6 +178,7 @@ class Process extends Component
     {
         $attributeData = [];
         $fieldData = [];
+        $nativeFieldData = [];
         $batchIndex++;
 
         // We can opt-out of updating certain elements if a field is switched on
@@ -296,7 +314,7 @@ class Process extends Component
             // existing elements - that's a problem no matter which option is selected, so don't proceed.
             // Even if Add is selected, we'll end up with duplicates because it can't find existing elements to skip over
             if ($existingElement === false) {
-                Plugin::info('No existing element mapping data found. Have you ensured you\'ve supplied all correct data in your feed?');
+                Plugin::info('No existing element mapping data found. Have you ensured you’ve supplied all correct data in your feed?');
 
                 return;
             }
@@ -377,7 +395,24 @@ class Process extends Component
         }
 
         // Set the attributes for the element
-        $element->setAttributes($attributeData, false);
+        $element->setAttributes(ArrayHelper::without($attributeData, 'id'), false);
+
+        foreach ($feed['fieldMapping'] as $fieldHandle => $fieldInfo) {
+            if (Hash::get($fieldInfo, 'nativeField')) {
+                $fieldValue = Plugin::$plugin->fields->parseNativeField($feed, $element, $feedData, $fieldHandle, $fieldInfo);
+
+                if ($fieldValue !== null) {
+                    if ($feed['setEmptyValues'] ||
+                        (!empty($fieldValue) || is_numeric($fieldValue) || is_bool($fieldValue))
+                    ) {
+                        // we set this for $fieldValue['hasElements'] too so that the logs are accurate when it comes to comparing values
+                        $nativeFieldData[$fieldHandle] = $fieldValue;
+                    }
+                }
+            }
+        }
+
+        $element->setAttributes($nativeFieldData, false);
 
         // Then, do the same for custom fields. Again, this should be done after populating the element attributes
         foreach ($feed['fieldMapping'] as $fieldHandle => $fieldInfo) {
@@ -406,17 +441,23 @@ class Process extends Component
                 $attributeData[$key] = DataHelper::parseFieldDataForElement($value, $element);
             }
 
+            foreach ($nativeFieldData as $key => $value) {
+                $nativeFieldData[$key] = DataHelper::parseFieldDataForElement($value, $element);
+            }
+
             foreach ($fieldData as $key => $value) {
                 $fieldData[$key] = DataHelper::parseFieldDataForElement($value, $element);
             }
 
             // Set the attributes and fields again
-            $element->setAttributes($attributeData, false);
+            // The ID is only used for matching existing elements - never apply it to the element itself
+            $element->setAttributes(ArrayHelper::without($attributeData, 'id'), false);
+            $element->setAttributes($nativeFieldData, false);
             $element->setFieldValues($fieldData);
         }
 
         // We need to keep these separate to apply to the element but required when matching against existing elements
-        $contentData += $attributeData + $fieldData;
+        $contentData += $attributeData + $nativeFieldData + $fieldData;
 
         //
         // It's time to actually save the element!
@@ -528,7 +569,7 @@ class Process extends Component
     public function afterProcessFeed($settings, $feed, $processedElementIds, $startTime = null): void
     {
         if ((int)DuplicateHelper::isDelete($feed) + (int)DuplicateHelper::isDisable($feed) + (int)DuplicateHelper::isDisableForSite($feed) > 1) {
-            Plugin::info("You can't have Delete and Disabled enabled at the same time as an Import Strategy.");
+            Plugin::info('You can’t have Delete and Disabled enabled at the same time as an Import Strategy.');
             return;
         }
 
@@ -603,6 +644,18 @@ class Process extends Component
             return;
         }
 
+        $data = $feedData;
+
+        foreach ($feedData as $key => $nodeData) {
+            if (!is_array($nodeData)) {
+                $nodeData = [$nodeData];
+            }
+
+            $data[$key] = Hash::flatten($nodeData, '/');
+        }
+
+        $feedData = array_values($data);
+
         $this->beforeProcessFeed($feed, $feedData);
         $feedSettings = $this->getFeedSettings($feed, $feedData);
 
@@ -616,6 +669,40 @@ class Process extends Component
         } else {
             $this->afterProcessFeed($feedSettings, $feed, $processedElementIds);
         }
+    }
+
+    /**
+     * Prepare data for content comparison and allow plugins to do so via an event.
+     *
+     * @param array $content
+     * @param CraftElementInterface $element
+     * @param string $key
+     * @param mixed $existingValue
+     * @param mixed $newValue
+     * @return mixed
+     * @since 5.12.0
+     */
+    public function onCompareContent(array $content, CraftElementInterface $element, string $key, mixed $existingValue, mixed $newValue): mixed
+    {
+        [$existingValue, $newValue] = DataHelper::prepDatesForComparison($existingValue, $newValue);
+
+        if ($this->hasEventHandlers(self::EVENT_COMPARE_CONTENT)) {
+            $event = new CompareContentEvent([
+                'content' => $content,
+                'element' => $element,
+                'handle' => $key,
+                'existingValue' => $existingValue,
+                'newValue' => $newValue,
+            ]);
+
+            $this->trigger(self::EVENT_COMPARE_CONTENT, $event);
+
+            // Allow event to overwrite existing and new value to be used for comparison
+            return [$event->existingValue, $event->newValue];
+        }
+
+        // Allow event to overwrite existing and new value to be used for comparison
+        return [$existingValue, $newValue];
     }
 
 
@@ -715,7 +802,23 @@ class Process extends Component
                     if ($node) {
                         $fields = Hash::remove($fields, $infoPath . '.fields');
                     } else {
-                        $fields = Hash::remove($fields, $infoPath);
+                        if (Hash::get($fields, $infoPath . '.nativeFields')) {
+                            $fields = Hash::remove($fields, $key);
+                        } else {
+                            $fields = Hash::remove($fields, $infoPath);
+                        }
+                    }
+                }
+
+                if ($lastIndex === 'nativeFields' && empty($value)) {
+                    if ($node) {
+                        $fields = Hash::remove($fields, $infoPath . '.nativeFields');
+                    } else {
+                        if (Hash::get($fields, $infoPath . '.fields')) {
+                            $fields = Hash::remove($fields, $key);
+                        } else {
+                            $fields = Hash::remove($fields, $infoPath);
+                        }
                     }
                 }
 

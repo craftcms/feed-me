@@ -153,7 +153,7 @@ class FeedModel extends Model
      */
     public function __toString()
     {
-        return Craft::t('feed-me', $this->name);
+        return Craft::t('site', $this->name);
     }
 
     /**
@@ -233,7 +233,9 @@ class FeedModel extends Model
      */
     public function getNextPagination(): bool
     {
-        if (!$this->paginationUrl || !filter_var($this->paginationUrl, FILTER_VALIDATE_URL)) {
+        $allowPathInPaginationUrl = Plugin::$plugin->service->getConfig('allowPathInPaginationUrl', $this->id);
+
+        if (!$this->paginationUrl || (!$allowPathInPaginationUrl && !filter_var($this->paginationUrl, FILTER_VALIDATE_URL))) {
             return false;
         }
 
@@ -250,7 +252,8 @@ class FeedModel extends Model
     public function rules(): array
     {
         return [
-            [['name', 'feedUrl', 'feedType', 'elementType', 'duplicateHandle', 'passkey'], 'required'],
+            [['name', 'feedUrl', 'feedType', 'elementType', 'passkey'], 'required'],
+            [['duplicateHandle'], 'required', 'message' => Craft::t('feed-me', 'Choose at least one import strategy.')],
             [['backup', 'setEmptyValues'], 'boolean'],
         ];
     }
