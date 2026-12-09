@@ -209,7 +209,7 @@ class CalenderEvent extends Element
     protected function parseAuthorId($feedData, $fieldInfo): ?int
     {
         $value = $this->fetchSimpleValue($feedData, $fieldInfo);
-        $match = Hash::get($fieldInfo, 'options.match');
+        $match = Hash::get($fieldInfo, 'options.match', 'email');
         $create = Hash::get($fieldInfo, 'options.create');
 
         // Element lookups must have a value to match against
