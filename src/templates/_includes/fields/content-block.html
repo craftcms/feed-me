@@ -34,7 +34,7 @@
         <td class="col-field">
             <div class="field">
                 <div class="heading">
-                    <label class="">{{ name }}</label>
+                    <div>{{ name }}</div>
                 </div>
             </div>
         </td>
@@ -90,11 +90,11 @@
 {% endif %}
 
 {% if field is not defined and nestedField is defined %}
-    <tr class="inner-matrix"{% if matrixDepth ?? false %} style="--matrix-depth: {{ matrixDepth }}"{% endif %}>
+    <tr class="inner-matrix">
         <td class="col-field">
             <div class="field">
                 <div class="heading">
-                    <label>{{ nameLabel|t('site') }}</label>
+                    <div>{{ nameLabel|t('site') }}</div>
                     <div class="instructions">
                         <code>{{ instructionsHandle }}</code>
                     </div>

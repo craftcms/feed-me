@@ -31,7 +31,7 @@
 
                         {% set variables = { name: field.name, handle: field.handle, feed: feed, feedData: feedData, field: field, fieldClass: fieldClass } %}
 
-                        {% include template ignore missing with variables only %}
+                        {% include 'feed-me/_includes/fields/_field' with { template: template, variables: variables } only %}
                     {% endif %}
                 {% endfor %}
             </tbody>

@@ -19,11 +19,11 @@
 {% endif %}
 {#{% set classes = ['complex-field'] %}#}
 
-<tr class="complex-field complex-field-header"{% if matrixDepth ?? false %} style="--matrix-depth: {{ matrixDepth }}"{% endif %}>
+<tr class="complex-field complex-field-header">
     <td class="col-field" colspan="3">
         <div class="field">
             <div class="heading">
-                <label class="">{{ name }}</label>
+                <div>{{ name }}</div>
             </div>
 
             <div class="additional-mapping-fields">
@@ -68,7 +68,6 @@
                         field: field,
                         fieldClass: fieldClass,
                         path: path,
-                        matrixDepth: matrixDepth ?? null,
                     } %}
                 {% endif %}
             {% else %}
@@ -83,7 +82,6 @@
                     nativeField: layoutField,
                     fieldClass: fieldClass,
                     path: path,
-                    matrixDepth: matrixDepth ?? null,
                 } %}
             {% endif %}
 

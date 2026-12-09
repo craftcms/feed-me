@@ -29,11 +29,11 @@
 
 {% for blocktype in field.blocktypes %}
     {% if blocktype.fields|length %}
-        <tr class="complex-field complex-field-header"{% if matrixDepth ?? false %} style="--matrix-depth: {{ matrixDepth }}"{% endif %}>
+        <tr class="complex-field complex-field-header">
             <td class="col-field">
                 <div class="field">
                     <div class="heading">
-                        <label class="">{{ name }}</label>
+                        <div>{{ name }}</div>
                     </div>
                 </div>
             </td>
