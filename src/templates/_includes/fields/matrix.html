@@ -31,12 +31,12 @@
 </div>
 
 {% if field is defined %}
-    {# `matrixDepth` is set when this Matrix sits in another Matrix's block: how many Matrix fields it's nested in #}
+    {# How many cards this field sits in #}
     {% set depth = (matrixDepth ?? -1) + 1 %}
 
     {% for entryType in field.getEntryTypes() %}
         {% if entryType.fields|length %}
-            {# Each entry type sits in a card, nested one level deeper per Matrix #}
+            {# Each entry type sits in a card #}
 
             <tr class="matrix-card-row">
                 <td colspan="3">
@@ -153,7 +153,14 @@
                                 matrixDepth: depth,
                             } %}
 
-                            {% if fieldClass is instance of ('craft\\feedme\\fields\\ContentBlock') %}
+                            {% if fieldClass is instance of ('craft\\feedme\\fields\\Matrix') %}
+                                {% include template ignore missing with {
+                                    nestedField: true,
+                                    nameLabel: field.name,
+                                    instructionsHandle: field.handle,
+                                    instructions: 'Importing to a matrix in a matrix isn\'t yet supported.'
+                                } only %}
+                            {% elseif fieldClass is instance of ('craft\\feedme\\fields\\ContentBlock') %}
                                 {% include template ignore missing with {
                                     nestedField: true,
                                     nameLabel: field.name,
@@ -181,8 +188,8 @@
     <tr class="inner-matrix">
         <td class="col-field">
             <div class="field">
-                <div>
-                    <div class="heading">{{ nameLabel|t('site') }}</div>
+                <div class="heading">
+                    <div>{{ nameLabel|t('site') }}</div>
                     <div class="instructions">
                         <code>{{ instructionsHandle }}</code>
                     </div>
