@@ -31,31 +31,44 @@
 </div>
 
 {% if field is defined %}
+    {# How many cards this field sits in #}
+    {% set depth = (matrixDepth ?? -1) + 1 %}
+
     {% for entryType in field.getEntryTypes() %}
         {% if entryType.fields|length %}
-            <tr class="complex-field complex-field-header">
+            {# Each entry type sits in a card #}
+
+            <tr class="matrix-card-row">
+                <td colspan="3">
+                    <div class="matrix-card matrix-card-entry" style="--matrix-depth: {{ depth }}" data-card-key="{{ prefixPath|merge(['blocks', entryType.handle])|join('.') }}">
+                        <table class="feedme-mapping data fullwidth">
+                            <tbody>
+
+            <tr class="complex-field complex-field-header matrix-block-header">
                 <td class="col-field">
                     <div class="field">
                         <div class="heading">
-                            <label class="">{{ name }} - {{ entryType.name }}</label>
+                            <div>{{ name }} › {{ entryType.name }}</div>
                         </div>
                     </div>
                 </td>
 
                 <td class="col-map" colspan="2">
-                    <div class="field-extra-settings">
-                        {% set blockPath = prefixPath|merge([ 'blocks', entryType.handle ]) %}
+                    <div class="flex">
+                        <div class="field-extra-settings flex-grow">
+                            {% set blockPath = prefixPath|merge([ 'blocks', entryType.handle ]) %}
 
-                        {% set disabled = hash_get(feed.fieldMapping, blockPath|join('.') ~ '.disabled') ?: '' %}
+                            {% set disabled = hash_get(feed.fieldMapping, blockPath|join('.') ~ '.disabled') ?: '' %}
 
-                        {% namespace 'fieldMapping[' ~ blockPath|join('][') ~ ']' %}
-                            {{ feedMeMacro.checkbox({
-                                label: 'Disabled'|t('app'),
-                                name: 'disabled',
-                                value: 1,
-                                checked: disabled,
-                            }) }}
-                        {% endnamespace %}
+                            {% namespace 'fieldMapping[' ~ blockPath|join('][') ~ ']' %}
+                                {{ feedMeMacro.checkbox({
+                                    label: 'Disabled'|t('app'),
+                                    name: 'disabled',
+                                    value: 1,
+                                    checked: disabled,
+                                }) }}
+                            {% endnamespace %}
+                        </div>
                     </div>
                 </td>
             </tr>
@@ -92,7 +105,7 @@
                     attribute: true,
                     path: parentPath,
                     parentPath: parentPath,
-                    classes: ['inner-matrix']
+                    classes: ['inner-matrix'],
                 }) %}
 
                 {% include 'feed-me/_includes/fields/' ~ template ignore missing with variables only %}
@@ -104,11 +117,11 @@
                 {% set tabs = craft.app.fields.getLayoutById(entryType.fieldLayoutId).getTabs() %}
 
                 {% for tab in tabs %}
-                    <tr class="inner-matrix complex-field-header">
+                    <tr class="inner-matrix complex-field-header matrix-tab-header">
                         <td class="col-field">
                             <div class="field">
                                 <div class="heading">
-                                    <label class="">{{ '{name} Fields'|t('feed-me', { name: tab.name|t('site') }) }}</label>
+                                    <div class="">{{ entryType.name }}: {{ '{name} Fields'|t('feed-me', { name: tab.name|t('site') }) }}</div>
                                 </div>
                             </div>
                         </td>
@@ -136,7 +149,8 @@
                                 fieldClass: fieldClass,
                                 path: parentPath,
                                 parentPath: parentPath,
-                                classes: ['inner-matrix']
+                                classes: ['inner-matrix'],
+                                matrixDepth: depth,
                             } %}
 
                             {% if fieldClass is instance of ('craft\\feedme\\fields\\Matrix') %}
@@ -154,13 +168,18 @@
                                     instructions: 'Importing to a content block in a matrix isn\'t yet supported.'
                                 } only %}
                             {% else %}
-                                {% include template ignore missing with variables only %}
+                                {% include 'feed-me/_includes/fields/_field' with { template: template, variables: variables } only %}
                             {% endif %}
                         {% endif %}
                     {% endfor %}
                 {% endfor %}
-                </tr>
             {% endif %}
+
+                            </tbody>
+                        </table>
+                    </div>
+                </td>
+            </tr>
         {% endif %}
     {% endfor %}
 {% endif %}
@@ -170,7 +189,7 @@
         <td class="col-field">
             <div class="field">
                 <div class="heading">
-                    <label>{{ nameLabel|t('site') }}</label>
+                    <div>{{ nameLabel|t('site') }}</div>
                     <div class="instructions">
                         <code>{{ instructionsHandle }}</code>
                     </div>

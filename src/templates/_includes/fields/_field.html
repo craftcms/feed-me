@@ -1,0 +1,16 @@
+{# Renders a field's mapping rows. A field with sub-fields gets its own card. #}
+{% set fieldHtml %}{% include template ignore missing with variables only %}{% endset %}
+
+{% if (variables.field ?? null) is not instance of('craft\\fields\\Matrix') and 'complex-field-header' in fieldHtml %}
+    <tr class="matrix-card-row">
+        <td colspan="3">
+            <div class="matrix-card" style="--matrix-depth: {{ (variables.matrixDepth ?? -1) + 1 }}" data-card-key="{{ (variables.path ?? [variables.handle])|join('.') }}">
+                <table class="feedme-mapping data fullwidth">
+                    <tbody>{{ fieldHtml }}</tbody>
+                </table>
+            </div>
+        </td>
+    </tr>
+{% else %}
+    {{ fieldHtml }}
+{% endif %}

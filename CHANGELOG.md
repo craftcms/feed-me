@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+- Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
 - Fixed an error that occurred when an element’s sub-field was mapped to a node that wasn’t in the feed. ([#1799](https://github.com/craftcms/feed-me/pull/1799))
 - Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
 - Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
