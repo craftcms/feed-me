@@ -52,7 +52,7 @@ class Date extends Field implements FieldInterface
             return null;
         }
 
-        $formatting = Hash::get($this->fieldInfo, 'options.match');
+        $formatting = Hash::get($this->fieldInfo, 'options.match') ?? 'auto';
 
         $dateValue = DateHelper::parseString($value, $formatting);
 

@@ -8,6 +8,7 @@
 - Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
 - Fixed a bug where Link fields in Matrix fields within Content Block fields weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
 - Fixed a bug where Link fields on Commerce variants weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
+- Fixed errors that occurred when importing dates, parents, authors, or assets that were mapped without a date format, match type, or conflict strategy. ([#1655](https://github.com/craftcms/feed-me/issues/1655), [#1656](https://github.com/craftcms/feed-me/pull/1656))
 
 ## 6.19.0 - 2026-11-25
 
