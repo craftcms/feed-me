@@ -21,6 +21,7 @@ use craft\elements\Entry as EntryElement;
 use craft\feedme\events\FeedProcessEvent;
 use craft\feedme\fields\ContentBlock;
 use craft\feedme\fields\Link;
+use craft\feedme\helpers\DataHelper;
 use craft\feedme\models\FeedModel;
 use craft\feedme\Plugin;
 use craft\feedme\services\Process;
@@ -913,3 +914,53 @@ it('uses the mapped value as is when the element identifier is empty', function(
     $service->feedData['value'] = (string)$entry->id;
     expect($service->parseField())->toBe(['type' => 'entry', 'value' => (string)$entry->id]);
 });
+
+/**
+ * Imports a Link field value into an entry, then parses it again as on a second import.
+ */
+function reimportLink(string $feedValue, array $fieldInfo): bool
+{
+    $field = new LinkField([
+        'name' => 'Link',
+        'handle' => 'link' . StringHelper::randomString(6),
+        'types' => ['url', 'email'],
+    ]);
+    Craft::$app->getFields()->saveField($field);
+
+    $section = ElementFactory::createSection();
+    $entryType = $section->getEntryTypes()[0];
+    $fieldLayout = $entryType->getFieldLayout();
+    $tab = $fieldLayout->getTabs()[0];
+    $tab->setElements([...$tab->getElements(), new CustomField($field)]);
+    Craft::$app->getEntries()->saveEntryType($entryType);
+
+    $entry = ElementFactory::createEntry(['sectionId' => $section->id, 'typeId' => $entryType->id]);
+    $handle = $field->handle;
+
+    $parse = function(EntryElement $entry) use ($handle, $feedValue, $fieldInfo) {
+        $service = FieldServiceFactory::create(Link::class, $entry->getFieldLayout()->getFieldByHandle($handle), ['id' => 1, 'siteId' => null, 'setEmptyValues' => false]);
+        $service->element = $entry;
+        $service->fieldInfo = $fieldInfo;
+        $service->feedData = ['link' => $feedValue];
+
+        return $service->parseField();
+    };
+
+    $entry->setFieldValue($handle, $parse($entry));
+    expect(Craft::$app->getElements()->saveElement($entry))->toBeTrue();
+    $entry = EntryElement::find()->id($entry->id)->one();
+
+    return DataHelper::compareElementContent([$handle => $parse($entry)], $entry);
+}
+
+it('treats an unchanged link as unchanged on re-import', function(string $feedValue, array $fieldInfo) {
+    // Entries with a Link field were saved again on every import, because the parsed value
+    // never matched the stored one. https://github.com/craftcms/feed-me/issues/1798
+    expect(reimportLink($feedValue, $fieldInfo))->toBeTrue();
+})->with([
+    'legacy mapping' => ['https://example.com', ['node' => 'link']],
+    'legacy mapping without a scheme' => ['www.example.com', ['node' => 'link']],
+    'legacy mapping with an email' => ['mailto:person@example.com', ['node' => 'link']],
+    'sub-field mapping' => ['https://example.com', ['node' => 'link', 'fields' => ['value' => ['node' => 'link']]]],
+    'sub-field mapping without a scheme' => ['www.example.com', ['node' => 'link', 'fields' => ['value' => ['node' => 'link']]]],
+]);
