@@ -4,9 +4,18 @@
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
 - Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+
+## 6.20.0 - 2026-12-13
+
+- Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
+- Fixed a bug where entries with Link fields were saved on every import, even when unchanged. ([#1798](https://github.com/craftcms/feed-me/issues/1798), [#1807](https://github.com/craftcms/feed-me/pull/1807))
 - Fixed an error that occurred when an element’s sub-field was mapped to a node that wasn’t in the feed. ([#1799](https://github.com/craftcms/feed-me/pull/1799))
 - Fixed a bug where element sub-fields in Matrix blocks could get their values from a different block. ([#1783](https://github.com/craftcms/feed-me/pull/1783))
 - Fixed an error that occurred when importing Matrix entries that only had attributes mapped. ([#1786](https://github.com/craftcms/feed-me/pull/1786)) 
+- Fixed a bug where Link fields in Matrix fields within Content Block fields weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
+- Fixed a bug where Link fields on Commerce variants weren’t imported. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
+- Fixed a bug where entries and Commerce products that were added to a feed’s target site weren’t getting that site’s default status. ([#1787](https://github.com/craftcms/feed-me/issues/1787), [#1788](https://github.com/craftcms/feed-me/pull/1788))
+- Fixed errors that occurred when importing dates, parents, authors, or assets that were mapped without a date format, match type, or conflict strategy. ([#1655](https://github.com/craftcms/feed-me/issues/1655), [#1656](https://github.com/craftcms/feed-me/pull/1656))
 
 ## 6.19.0 - 2026-11-25
 
