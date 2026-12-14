@@ -1,6 +1,6 @@
 # Release Notes for Feed Me
 
-## Unreleased
+## 6.20.0 - 2026-12-13
 
 - Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
 - Fixed a bug where entries with Link fields were saved on every import, even when unchanged. ([#1798](https://github.com/craftcms/feed-me/issues/1798), [#1807](https://github.com/craftcms/feed-me/pull/1807))
