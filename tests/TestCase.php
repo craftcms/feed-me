@@ -186,6 +186,8 @@ class TestCase extends BaseTestCase
     {
         DbHelper::reset();
         unset($_SERVER['CRAFT_SITE'], $_SERVER['CRAFT_SITE_UPPER']);
+        // Class-level event handlers (e.g. Commerce's) outlive the app that registered them, and
+        // would otherwise run against the next app's freshly cleansed DB - see TestSetup::tearDownCraft().
         Event::offAll();
     }
 
