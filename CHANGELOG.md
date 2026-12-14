@@ -1,5 +1,10 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+- Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+
 ## 6.20.0 - 2026-12-13
 
 - Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1803](https://github.com/craftcms/feed-me/pull/1803))

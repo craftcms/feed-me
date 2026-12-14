@@ -267,7 +267,7 @@ $(function () {
   // Show initially hidden element sub-fields. A little tricky because they're in a table, and all equal siblings
   $('.subelement-toggle .lightswitch').on('change', function (e) {
     var $lightswitch = $(this).data('lightswitch');
-    var $tr = $(this).parents('tr');
+    var $tr = $(this).closest('tr');
     var $directSiblings = $tr.nextUntil(':not(.element-sub-field)');
 
     $directSiblings.toggle();
@@ -298,6 +298,62 @@ $(function () {
       $lightswitch.turnOn();
     }
   });
+
+  //
+  // Collapsible mapping cards
+  //
+  var $cards = $('.feedme-mapping .matrix-card');
+
+  if ($cards.length) {
+    // Each feed remembers which cards were collapsed or expanded by hand
+    var storageKey = 'feedMe.collapsedCards' + window.location.pathname;
+    var cardStates = Craft.getLocalStorage(storageKey, {});
+
+    var setCardCollapsed = function ($card, collapsed, remember) {
+      $card.toggleClass('collapsed', collapsed);
+      $card.data('toggle').attr('aria-expanded', collapsed ? 'false' : 'true');
+
+      if (remember) {
+        cardStates[$card.data('card-key')] = collapsed;
+        Craft.setLocalStorage(storageKey, cardStates);
+      }
+    };
+
+    $cards.each(function () {
+      var $card = $(this);
+      var $header = $card.find('> table > tbody > tr:first-child');
+      var $title = $header.find('> td:first-child .heading > div:first-child');
+      var $disabled = $header.find(
+        'input[type="checkbox"][name$="[disabled]"]'
+      );
+
+      var $toggle = $('<button/>', {
+        type: 'button',
+        class: 'toggle matrix-card-toggle',
+        'aria-expanded': 'true',
+        'aria-label': $title.text().trim(),
+      }).prependTo($title);
+
+      $card.data('toggle', $toggle);
+
+      $toggle.on('click', function () {
+        setCardCollapsed($card, !$card.hasClass('collapsed'), true);
+      });
+
+      // A disabled entry's fields aren't imported, so they're out of the way
+      $disabled.on('change', function () {
+        setCardCollapsed($card, this.checked, true);
+      });
+
+      var key = $card.data('card-key');
+      var collapsed =
+        key in cardStates ? cardStates[key] : $disabled.prop('checked');
+
+      if (collapsed) {
+        setCardCollapsed($card, true, false);
+      }
+    });
+  }
 
   //
   // Logs
