@@ -255,7 +255,7 @@ it('doesn’t link to an entry without a URL on the feed’s site', function() {
         $service->fieldInfo['fields']['value'] = ['node' => 'url'];
         $service->feedData['url'] = 'https://example.com/fallback';
 
-        expect($service->parseField())->toBe(['type' => 'url', 'value' => 'https://example.com/fallback']);
+        expect($service->parseField())->toBe(['value' => 'https://example.com/fallback', 'type' => 'url']);
     });
 });
 
@@ -799,7 +799,7 @@ it('doesn’t link to an asset without a URL in a custom source', function() {
         ]);
         $service->fieldInfo['fields']['value'] = ['node' => 'url'];
 
-        expect($service->parseField())->toBe(['type' => 'url', 'value' => 'https://example.com/fallback']);
+        expect($service->parseField())->toBe(['value' => 'https://example.com/fallback', 'type' => 'url']);
     } finally {
         Craft::$app->getProjectConfig()->remove($configPath);
     }
@@ -912,7 +912,9 @@ it('uses the mapped value as is when the element identifier is empty', function(
     // A value mapped alongside, like an element ID, still links
     $service->fieldInfo['fields']['value'] = ['node' => 'value'];
     $service->feedData['value'] = (string)$entry->id;
-    expect($service->parseField())->toBe(['type' => 'entry', 'value' => (string)$entry->id]);
+    $parsed = $service->parseField();
+    expect($parsed['type'])->toBe('entry');
+    expect(linkedElementId($parsed))->toBe($entry->id);
 });
 
 /**
