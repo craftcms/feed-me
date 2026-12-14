@@ -86,7 +86,7 @@ class Assets extends Field implements FieldInterface
         $feedSiteId = Hash::get($this->feed, 'siteId');
         $match = Hash::get($this->fieldInfo, 'options.match', 'filename');
         $upload = Hash::get($this->fieldInfo, 'options.upload');
-        $conflict = Hash::get($this->fieldInfo, 'options.conflict');
+        $conflict = Hash::get($this->fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
         $fields = Hash::get($this->fieldInfo, 'fields');
         $nativeFields = Hash::get($this->fieldInfo, 'nativeFields');
         $node = Hash::get($this->fieldInfo, 'node');

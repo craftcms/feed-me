@@ -176,7 +176,7 @@ class Asset extends Element
         $folderId = $this->parseFolderId($feedData, $folderIdInfo);
         $newFilename = $this->fetchSimpleValue($feedData, $fileNameInfo);
 
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         // Do we want to match existing element? If one exists, we need to set our element to be that
         if ($conflict === AssetElement::SCENARIO_INDEX) {
