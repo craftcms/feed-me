@@ -240,7 +240,7 @@ body.ltr .table-feed-me .thin.action {
 //     top: 0;
 // }
 
-.feedme-mapping .field-extra-settings .select {
+.feedme-mapping .field-extra-settings .select:not(.selectize) {
   height: 22px;
 
   select {
