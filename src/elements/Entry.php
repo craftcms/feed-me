@@ -258,7 +258,7 @@ class Entry extends Element
         $value = $this->fetchSimpleValue($feedData, $fieldInfo);
         $default = DataHelper::fetchDefaultArrayValue($fieldInfo);
 
-        $match = Hash::get($fieldInfo, 'options.match');
+        $match = Hash::get($fieldInfo, 'options.match', 'title');
         $create = Hash::get($fieldInfo, 'options.create');
         $node = Hash::get($fieldInfo, 'node');
 
@@ -338,7 +338,7 @@ class Entry extends Element
         $values = $this->fetchArrayValue($feedData, $fieldInfo);
         $default = DataHelper::fetchDefaultArrayValue($fieldInfo);
 
-        $match = Hash::get($fieldInfo, 'options.match');
+        $match = Hash::get($fieldInfo, 'options.match', 'email');
         $create = Hash::get($fieldInfo, 'options.create');
         $node = Hash::get($fieldInfo, 'node');
 

@@ -85,6 +85,20 @@ it('adds a new element', function() {
     expect($entry->title)->toBe('Original Title');
 });
 
+it('imports a post date mapped without a date format', function() {
+    // Mappings built outside the control panel can leave out `options.match`.
+    // https://github.com/craftcms/feed-me/issues/1655
+    $feed = makeProcessFeed();
+    $feed->fieldMapping['postDate'] = ['attribute' => true, 'node' => 'postDate'];
+
+    runFeed($feed, [
+        ['slug' => 'dated', 'title' => 'Dated', 'postDate' => '2018-03-04T10:00:00+00:00'],
+    ]);
+
+    $entry = EntryElement::find()->status(null)->slug('dated')->one();
+    expect($entry->postDate->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i'))->toBe('2018-03-04 10:00');
+});
+
 it('updates an existing element', function() {
     runFeed(makeProcessFeed(['duplicateHandle' => ['add']]), [
         ['slug' => 'fixed-slug', 'title' => 'Original Title'],

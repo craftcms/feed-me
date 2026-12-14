@@ -226,3 +226,58 @@ it('keeps the existing asset folder when replacing it', function() {
     expect($replaced->folderId)->toBe($subfolder->id);
     expect($replaced->getContents())->toBe('replaced content');
 });
+
+it('uploads a remote file when the mapping has no conflict strategy', function() {
+    // Mappings built outside the control panel can leave out `options.conflict`.
+    $volume = ElementFactory::createVolume();
+
+    // fetchRemoteImage() reuses a file with the same name from Feed Me's temp folder instead of
+    // downloading it, so the "remote" file doesn't need to exist.
+    $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/no-conflict.txt';
+    FileHelper::writeToFile($tempFile, 'remote content');
+
+    $field = new AssetsField([
+        'restrictLocation' => false,
+        'defaultUploadLocationSource' => 'volume:' . $volume->uid,
+        'sources' => ['volume:' . $volume->uid],
+    ]);
+
+    $service = FieldServiceFactory::create(Assets::class, $field, ['id' => 1, 'siteId' => null, 'updateSearchIndexes' => true]);
+    $service->fieldInfo = [
+        'node' => 'image',
+        'options' => ['match' => 'filename', 'upload' => true],
+    ];
+    $service->feedData = ['image' => 'https://example.com/no-conflict.txt'];
+
+    try {
+        $ids = $service->parseField();
+    } finally {
+        @unlink($tempFile);
+    }
+
+    expect($ids)->toHaveCount(1);
+    expect(AssetElement::find()->id($ids[0])->one()->getContents())->toBe('remote content');
+});
+
+it('uploads a base64 image when the mapping has no conflict strategy', function() {
+    $volume = ElementFactory::createVolume();
+
+    $field = new AssetsField([
+        'restrictLocation' => false,
+        'defaultUploadLocationSource' => 'volume:' . $volume->uid,
+        'sources' => ['volume:' . $volume->uid],
+    ]);
+
+    $service = FieldServiceFactory::create(Assets::class, $field, ['id' => 1, 'siteId' => null, 'updateSearchIndexes' => true]);
+    $service->fieldInfo = [
+        'node' => 'image',
+        'options' => ['match' => 'filename', 'upload' => true],
+    ];
+    // a 1x1 PNG
+    $service->feedData = ['image' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='];
+
+    $ids = $service->parseField();
+
+    expect($ids)->toHaveCount(1);
+    expect(AssetElement::find()->volumeId($volume->id)->ids())->toBe($ids);
+});
