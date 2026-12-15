@@ -3,9 +3,9 @@
 ## Unreleased
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
-- Added the `allowLoopbackForPrivateHosts` config setting. ([#1810](https://github.com/craftcms/feed-me/issues/1810))
+- Added the `allowLoopbackForPrivateHosts` config setting. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
 - Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
-- Fixed a bug where feed URLs whose hostnames were only defined in the hosts file couldn’t be resolved. ([#1810](https://github.com/craftcms/feed-me/issues/1810))
+- Fixed a bug where feed URLs whose hostnames were only defined in the hosts file couldn’t be resolved. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
 
 ## 6.20.0 - 2026-12-13
 
