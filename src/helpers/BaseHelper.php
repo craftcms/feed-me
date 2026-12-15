@@ -165,7 +165,7 @@ class BaseHelper
      */
     public static function urlValidator(): UrlValidator
     {
-        return new UrlValidator(options: [
+        return new FeedMeUrlValidator(options: [
             // only the hosts listed in config/feed-me.php can resolve to private IP addresses
             'allowedPrivateHosts' => Plugin::$plugin->getSettings()->allowedPrivateHosts,
         ]);
