@@ -118,7 +118,7 @@
                     {% if fieldClass %}
                         {% set template = fieldClass.getMappingTemplate() %}
 
-                        {% include template ignore missing with variables only %}
+                        {% include 'feed-me/_includes/fields/_field' with { template: template, variables: variables } only %}
                     {% endif %}
                 {% endfor %}
             </tbody>

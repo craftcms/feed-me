@@ -41,7 +41,7 @@
             {% endif %}
 
             <div class="heading">
-                <label class="{{ required ? 'required' }}">{{ nameLabel|t('site') }}</label>
+                <div{% if required %} class="required"{% endif %}>{{ nameLabel|t('site') }}</div>
 
                 {% if attribute and instructions %}
                     <div class="instructions">
