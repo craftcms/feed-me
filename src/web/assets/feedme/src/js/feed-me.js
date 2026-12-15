@@ -295,7 +295,9 @@ $(function () {
         .prev();
       var $lightswitch = $parentRow.find('.lightswitch').data('lightswitch');
 
-      $lightswitch.turnOn();
+      if ($lightswitch) {
+        $lightswitch.turnOn();
+      }
     }
   });
 

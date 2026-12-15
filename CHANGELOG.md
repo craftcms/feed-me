@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a JavaScript error that prevented saving feed mappings when a relation field’s elements had a Link field. ([#1809](https://github.com/craftcms/feed-me/issues/1809))
+
 ## 6.20.0 - 2026-12-13
 
 - Added the ability to import Link field values that link to elements matched by an attribute or custom field, and to upload linked assets that don’t exist yet. ([#1803](https://github.com/craftcms/feed-me/pull/1803))
