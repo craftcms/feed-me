@@ -4,6 +4,7 @@
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
 - Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+- Fixed a JavaScript error that prevented saving feed mappings when a relation field’s elements had a Link field. ([#1809](https://github.com/craftcms/feed-me/issues/1809))
 
 ## 6.20.0 - 2026-12-13
 
