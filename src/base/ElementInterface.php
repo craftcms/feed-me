@@ -67,7 +67,7 @@ interface ElementInterface extends ComponentInterface
     public function disable($elementIds): bool;
 
     /**
-     * @var int[] $elementIds
+     * @param int[] $elementIds
      */
     public function disableForSite(array $elementIds): bool;
 

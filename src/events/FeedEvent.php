@@ -10,7 +10,7 @@ class FeedEvent extends Event
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feed = null;
 
