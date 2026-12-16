@@ -167,15 +167,12 @@ class BaseHelper
     {
         $settings = Plugin::$plugin->getSettings();
 
-        $validator = new FeedMeUrlValidator(options: [
+        return new UrlValidator(options: [
             // only the hosts listed in config/feed-me.php can resolve to private IP addresses
             'allowedPrivateHosts' => $settings->allowedPrivateHosts,
+            // and to loopback addresses, but only when opted in and in dev mode
+            'allowLoopbackForPrivateHosts' => $settings->allowLoopbackForPrivateHosts && Craft::$app->getConfig()->getGeneral()->devMode,
         ]);
-
-        // loopback addresses are only allowed for those hosts in dev mode, and only when opted in
-        $validator->allowLoopback = $settings->allowLoopbackForPrivateHosts && Craft::$app->getConfig()->getGeneral()->devMode;
-
-        return $validator;
     }
 
     /**
