@@ -73,3 +73,23 @@ it('still renders code spans and element links in log messages', function() {
         ->toContain('<a href="https://example.test/admin/entries/news/12"><code>#12</code></a>')
         ->toContain('<code>{&quot;title&quot;:&quot;Tom &amp; Jerry&quot;}</code>');
 });
+
+it('encodes & in element link URLs only once, in top-level and detail rows', function() {
+    // Element edit URLs can carry several query params, e.g. with query-string routing on a multi-site install.
+    $html = renderLogsPage([
+        logEntry('Entry [`#12`](https://example.test/index.php?p=admin/entries/news/12&site=fr&draftId=3) added successfully.', [
+            'items' => [
+                logEntry('Existing element [`#13`](https://example.test/index.php?p=admin/entries/news/13&site=de&draftId=4) found.'),
+            ],
+        ]),
+        // Literal `&amp;` text outside a link must still show as typed.
+        logEntry('Imported AT&amp;T, see [docs](https://example.test/?a=1&b=2).'),
+    ]);
+
+    expect($html)
+        ->toContain('<a href="https://example.test/index.php?p=admin/entries/news/12&amp;site=fr&amp;draftId=3"><code>#12</code></a>')
+        ->toContain('<a href="https://example.test/index.php?p=admin/entries/news/13&amp;site=de&amp;draftId=4"><code>#13</code></a>')
+        ->toContain('Imported AT&amp;amp;T, see <a href="https://example.test/?a=1&amp;b=2">docs</a>')
+        ->not->toContain('&amp;amp;site')
+        ->not->toContain('&amp;amp;draftId');
+});

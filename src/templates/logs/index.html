@@ -30,6 +30,9 @@
     <hr>
 
     {% if logEntries|length %}
+        {# `md(encode=true)` encodes `&` in link URLs, and Craft 5's Markdown parser encodes it again in `href`. #}
+        {% set doubleEncodedAmp = '/&amp;amp;(?=[^"<>]*">)/' %}
+
         <table class="data fullwidth collapsible feed-me-logs-table">
             <thead>
                 <tr>
@@ -61,7 +64,7 @@
                         </td>
 
                         <td class="col-label" data-title="{{ 'Message'|t('app') }}">
-                            {{ logEntry.message|md(encode=true)|striptags('<code><strong><a>')|raw }}
+                            {{ logEntry.message|md(encode=true)|replace(doubleEncodedAmp, '&amp;')|striptags('<code><strong><a>')|raw }}
 
                             {% if logEntry.items is defined %}
                                 <a class="log-detail-link" href="#" data-key="{{ logEntry.key }}">{{ "Show detail"|t('feed-me') }}</a>
@@ -83,7 +86,7 @@
                                 </td>
 
                                 <td class="col-label" data-title="{{ 'Message'|t('app') }}">
-                                    &rdsh; {{ subEntry.message|md(encode=true)|striptags('<code><strong><a>')|raw }}
+                                    &rdsh; {{ subEntry.message|md(encode=true)|replace(doubleEncodedAmp, '&amp;')|striptags('<code><strong><a>')|raw }}
                                 </td>
 
                                 <td data-title="{{ 'Timestamp'|t('feed-me') }}">
