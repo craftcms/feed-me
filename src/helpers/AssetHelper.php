@@ -11,6 +11,7 @@ use craft\feedme\Plugin;
 use craft\fields\Assets;
 use craft\helpers\Assets as AssetsHelper;
 use craft\helpers\FileHelper;
+use craft\helpers\Html;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
 use craft\helpers\UrlHelper;
@@ -422,7 +423,7 @@ class AssetHelper
             } catch (Throwable $e) {
                 Plugin::error('Base64 error: `{url}` - `{e}`.', ['url' => $fetchedImageWithExtension, 'e' => $e->getMessage()]);
                 Craft::$app->getErrorHandler()->logException($e);
-                echo $e->getMessage();
+                echo Html::encode($e->getMessage());
             }
         }
 
