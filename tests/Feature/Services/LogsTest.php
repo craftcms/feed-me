@@ -93,3 +93,20 @@ it('encodes & in element link URLs only once, in top-level and detail rows', fun
         ->not->toContain('&amp;amp;site')
         ->not->toContain('&amp;amp;draftId');
 });
+
+it('drops script URLs from reference-style links in top-level and detail rows', function() {
+    // A feed host's error body can start new lines, so it can define a Markdown link reference.
+    $html = renderLogsPage([
+        logEntry("Unable to reach https://feeds.example/f.json. Message: Server error:\n[open][r]\n\n[r]: javascript:alert(1)\n", [
+            'type' => 'error',
+            'items' => [
+                logEntry("Base64 error:\n[detail][s]\n\n[s]: JavaScript:alert(2)\n"),
+            ],
+        ]),
+    ]);
+
+    expect(strtolower($html))->not->toContain('javascript:alert');
+    expect($html)
+        ->toContain('>open</a>')
+        ->toContain('>detail</a>');
+});
