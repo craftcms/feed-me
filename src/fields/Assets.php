@@ -86,7 +86,7 @@ class Assets extends Field implements FieldInterface
         $feedSiteId = Hash::get($this->feed, 'siteId');
         $match = Hash::get($this->fieldInfo, 'options.match', 'filename');
         $upload = Hash::get($this->fieldInfo, 'options.upload');
-        $conflict = Hash::get($this->fieldInfo, 'options.conflict');
+        $conflict = Hash::get($this->fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
         $fields = Hash::get($this->fieldInfo, 'fields');
         $nativeFields = Hash::get($this->fieldInfo, 'nativeFields');
         $node = Hash::get($this->fieldInfo, 'node');
@@ -116,6 +116,7 @@ class Assets extends Field implements FieldInterface
             }
         }
 
+        $allowedKinds = $this->_getAllowedKinds($settings);
         $foundElements = [];
         $urlsToUpload = [];
         $base64ToUpload = [];
@@ -207,7 +208,7 @@ class Assets extends Field implements FieldInterface
 
                 $criteria['status'] = null;
                 $criteria['folderId'] = $folderIds;
-                $criteria['kind'] = $settings['allowedKinds'];
+                $criteria['kind'] = $allowedKinds;
                 $criteria['limit'] = $limit;
 
                 if ($match === 'id') {
@@ -222,7 +223,8 @@ class Assets extends Field implements FieldInterface
 
                 Plugin::info('Search for existing asset with query `{i}`', ['i' => Json::encode($criteria)]);
 
-                $ids = $query->ids();
+                // An empty list means the field's selection condition doesn't allow any file kind
+                $ids = $allowedKinds === [] ? [] : $query->ids();
                 $foundElements = array_merge($foundElements, $ids);
                 $urlsToUpload[$key]['foundElementId'] = !empty($ids) ? reset($ids) : null;
 
@@ -294,5 +296,27 @@ class Assets extends Field implements FieldInterface
         }
 
         return $foundElements;
+    }
+
+    // Private Methods
+    // =========================================================================
+
+    /**
+     * Returns the file kinds the field allows.
+     *
+     * Craft 6 stores them as File Type rules in the field’s selection condition, rather than in `allowedKinds`.
+     *
+     * @param array|null $settings
+     * @return string[]|null The kinds, which can be empty if the field allows none, or `null` if it allows any kind
+     */
+    private function _getAllowedKinds(?array $settings): ?array
+    {
+        if (is_array($settings) && array_key_exists('allowedKinds', $settings)) {
+            return $settings['allowedKinds'] ?: null;
+        }
+
+        $condition = $this->field->getSelectionCondition();
+
+        return $condition ? AssetHelper::getConditionKinds($condition->getConditionRules()) : null;
     }
 }

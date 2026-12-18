@@ -164,11 +164,20 @@ class CommerceProduct extends Element
      */
     public function getGroups(): array
     {
-        if (Commerce::getInstance()) {
-            return Commerce::getInstance()->getProductTypes()->getEditableProductTypes();
+        $commerce = Commerce::getInstance();
+
+        if (!$commerce) {
+            return [];
         }
 
-        return [];
+        $productTypes = $commerce->getProductTypes();
+
+        // Commerce 6 renamed getEditableProductTypes() to getCreatableProductTypes()
+        if (method_exists($productTypes, 'getCreatableProductTypes')) {
+            return $productTypes->getCreatableProductTypes();
+        }
+
+        return $productTypes->getEditableProductTypes();
     }
 
     /**
@@ -253,8 +262,11 @@ class CommerceProduct extends Element
 
             // Give the product a status for the import's target site
             // (This is how the `custom` propagation method knows which sites the product should support.)
+            // Use the product type's default status for that site, like setModel() does for new products,
+            // rather than the status of whichever site the product was found on.
             $siteStatuses = ElementHelper::siteStatusesForElement($existingElement);
-            $siteStatuses[$targetSiteId] = $existingElement->getEnabledForSite();
+            $siteSettings = $existingElement->getType()->getSiteSettings()[$targetSiteId] ?? null;
+            $siteStatuses[$targetSiteId] = $siteSettings?->enabledByDefault ?? $existingElement->getEnabledForSite();
             $existingElement->setEnabledForSite($siteStatuses);
 
             // Propagate the product, and swap it with the propagated copy
@@ -462,8 +474,16 @@ class CommerceProduct extends Element
                     continue;
                 }
 
+                // A field without a node of its own (e.g. a Link field) has nodes for its sub-fields, like a Link
+                // field's type, value, and the element it links to
+                $subFieldNodes = array_merge(
+                    Hash::extract($fieldInfo, 'fields.{*}.node'),
+                    Hash::extract($fieldInfo, 'elements.{*}.node'),
+                    Hash::extract($fieldInfo, 'elements.{*}.url.node'),
+                );
+
                 // Find the node in the feed (stripped of indexes) that matches what's stored in field mapping
-                if ($feedPath === $node) {
+                if ($feedPath === $node || ($node === null && in_array($feedPath, $subFieldNodes, true))) {
                     // Store this information, so we can parse the field data later
                     if (!isset($variantData[$variantIndex][$fieldHandle])) {
                         $variantData[$variantIndex][$fieldHandle] = $fieldInfo;

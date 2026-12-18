@@ -55,6 +55,14 @@ function matchesAuthorByType(string $attribute, Closure $expected, Closure $feed
         'id' => ['id'],
     ]);
 
+    it('matches the author by email when the mapping has no match type', function() use ($attribute, $expected, $feedMapping) {
+        // Mappings built outside the control panel can leave out `options.match`.
+        $mapping = $feedMapping('email');
+        unset($mapping['options']);
+
+        expect($this->service->parseAttribute(['author' => $this->author->email], $attribute, $mapping))->toEqual($expected($this->author));
+    });
+
     it('returns null for an empty author', function() use ($attribute, $feedMapping) {
         $feedData = ['author' => ''];
 
@@ -96,6 +104,13 @@ function parsesParentAttribute(): void
         'id' => ['id'],
         'slug' => ['slug'],
     ]);
+
+    it('matches the parent by title when the mapping has no match type', function() {
+        // Mappings built outside the control panel can leave out `options.match`.
+        $feedMapping = ['attribute' => true, 'node' => 'parent', 'default' => ''];
+
+        expect($this->service->parseAttribute(['parent' => $this->parent->title], 'parent', $feedMapping))->toEqual($this->parent->id);
+    });
 
     it('falls back to the parent default', function() {
         $parent = $this->parent;

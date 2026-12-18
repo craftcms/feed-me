@@ -86,6 +86,34 @@ it('matches by id across multiple allowed volumes', function() {
     expect($service->parseField())->toBe([$asset->id]);
 });
 
+it('only matches existing assets of the file kinds the field allows', function() {
+    $volume = ElementFactory::createVolume();
+    // a .txt file, so its kind is `text`
+    $asset = ElementFactory::createAsset($volume);
+
+    $parseField = function(array $allowedKinds) use ($volume, $asset) {
+        $field = new AssetsField([
+            'restrictLocation' => false,
+            'defaultUploadLocationSource' => 'volume:' . $volume->uid,
+            'sources' => ['volume:' . $volume->uid],
+            'restrictFiles' => true,
+            'allowedKinds' => $allowedKinds,
+        ]);
+
+        $service = FieldServiceFactory::create(Assets::class, $field);
+        $service->fieldInfo = [
+            'node' => 'image',
+            'options' => ['match' => 'filename'],
+        ];
+        $service->feedData = ['image' => $asset->getFilename()];
+
+        return $service->parseField();
+    };
+
+    expect($parseField(['image']))->toBeNull();
+    expect($parseField(['text']))->toBe([$asset->id]);
+});
+
 it('sets the native alt field via the sub-fields mechanism', function() {
     // https://github.com/craftcms/feed-me/issues/1727 - populating a native asset attribute
     // (like `alt`) through the Assets field's sub-fields mapping used to throw
@@ -197,4 +225,59 @@ it('keeps the existing asset folder when replacing it', function() {
     $replaced = AssetElement::find()->id($existing->id)->one();
     expect($replaced->folderId)->toBe($subfolder->id);
     expect($replaced->getContents())->toBe('replaced content');
+});
+
+it('uploads a remote file when the mapping has no conflict strategy', function() {
+    // Mappings built outside the control panel can leave out `options.conflict`.
+    $volume = ElementFactory::createVolume();
+
+    // fetchRemoteImage() reuses a file with the same name from Feed Me's temp folder instead of
+    // downloading it, so the "remote" file doesn't need to exist.
+    $tempFile = Craft::$app->getPath()->getTempPath() . '/feedme/no-conflict.txt';
+    FileHelper::writeToFile($tempFile, 'remote content');
+
+    $field = new AssetsField([
+        'restrictLocation' => false,
+        'defaultUploadLocationSource' => 'volume:' . $volume->uid,
+        'sources' => ['volume:' . $volume->uid],
+    ]);
+
+    $service = FieldServiceFactory::create(Assets::class, $field, ['id' => 1, 'siteId' => null, 'updateSearchIndexes' => true]);
+    $service->fieldInfo = [
+        'node' => 'image',
+        'options' => ['match' => 'filename', 'upload' => true],
+    ];
+    $service->feedData = ['image' => 'https://example.com/no-conflict.txt'];
+
+    try {
+        $ids = $service->parseField();
+    } finally {
+        @unlink($tempFile);
+    }
+
+    expect($ids)->toHaveCount(1);
+    expect(AssetElement::find()->id($ids[0])->one()->getContents())->toBe('remote content');
+});
+
+it('uploads a base64 image when the mapping has no conflict strategy', function() {
+    $volume = ElementFactory::createVolume();
+
+    $field = new AssetsField([
+        'restrictLocation' => false,
+        'defaultUploadLocationSource' => 'volume:' . $volume->uid,
+        'sources' => ['volume:' . $volume->uid],
+    ]);
+
+    $service = FieldServiceFactory::create(Assets::class, $field, ['id' => 1, 'siteId' => null, 'updateSearchIndexes' => true]);
+    $service->fieldInfo = [
+        'node' => 'image',
+        'options' => ['match' => 'filename', 'upload' => true],
+    ];
+    // a 1x1 PNG
+    $service->feedData = ['image' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='];
+
+    $ids = $service->parseField();
+
+    expect($ids)->toHaveCount(1);
+    expect(AssetElement::find()->volumeId($volume->id)->ids())->toBe($ids);
 });

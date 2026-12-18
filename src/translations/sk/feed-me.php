@@ -61,7 +61,7 @@ return [
     'Copy and paste this URL for direct-access to processing this feed. Commonly used when triggering via a Cron Job.' => 'Skopírujte a vložte túto URL na priame spustenie spracovania tohto feedu. Zvyčajne sa používa pri spúšťaní pomocou úlohy Cron.',
     'Couldn’t save the feed.' => 'Feed sa nepodarilo uložiť.',
     'Create a new feed' => 'Vytvoriť nový feed',
-    'Create asset from URL<span class="asset-label-hide">, if exists:</span>' => 'Vytvoriť súbor z URL<span class="asset-label-hide">, ak existuje:</span>',
+    'Create asset from URL<span class="asset-label-hide">, if exists:</span>' => 'Vytvoriť súbor z URL<span class="asset-label-hide">, ak už existuje:</span>',
     'Create categories if they do not exist' => 'Vytvoriť kategórie, ak neexistujú',
     'Create entries if they do not exist' => 'Vytvoriť záznamy, ak neexistujú',
     'Create folders if they do not exist' => 'Vytvoriť priečinky, ak neexistujú',

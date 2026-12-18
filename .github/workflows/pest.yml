@@ -107,9 +107,10 @@ jobs:
       - name: Update .env creds
         run: |
           sed -i \
-            -e 's/^DB_DSN=.*/DB_DSN=${{ matrix.db }}:host=127.0.0.1;port=${{ matrix.db == 'mysql' && '3306' || '5432' }};dbname=craft_test/' \
-            -e 's/^DB_USER=.*/DB_USER=root/' \
-            -e 's/^DB_PASSWORD=.*/DB_PASSWORD=mysecretpassword/' \
+            -e 's/^CRAFT_DB_SERVER=.*/CRAFT_DB_SERVER=127.0.0.1/' \
+            -e 's/^CRAFT_DB_DATABASE=.*/CRAFT_DB_DATABASE=craft_test/' \
+            -e 's/^CRAFT_DB_USER=.*/CRAFT_DB_USER=root/' \
+            -e 's/^CRAFT_DB_PASSWORD=.*/CRAFT_DB_PASSWORD=mysecretpassword/' \
             tests/_craft/.env
       - name: Cache Composer dependencies
         id: composer-cache

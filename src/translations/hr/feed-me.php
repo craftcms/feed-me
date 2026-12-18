@@ -302,7 +302,7 @@ return [
     'enabled' => 'omogućeno',
     'error' => 'pogreška',
     'inactive' => 'neaktivno',
-    'live' => 'dostupno',
+    'live' => 'živo',
     'mm/dd/yy' => 'mm/dd/yy',
     'mm/dd/yyyy' => 'mm/dd/yyyy',
     'n' => 'n',

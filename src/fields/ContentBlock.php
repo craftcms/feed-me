@@ -138,7 +138,21 @@ class ContentBlock extends Field implements FieldInterface
             $node = Hash::get($subFieldInfo, 'node');
 
             $nestedFieldNodes = Hash::extract($subFieldInfo, 'fields.{*}.node');
-            $nestedBlockNodes = Hash::extract($subFieldInfo, 'blocks.{*}.{*}.{*}.node');
+
+            // A Link field also has nodes for the elements it links to
+            $nestedFieldNodes = array_merge(
+                $nestedFieldNodes,
+                Hash::extract($subFieldInfo, 'elements.{*}.node'),
+                Hash::extract($subFieldInfo, 'elements.{*}.url.node'),
+            );
+
+            // A Matrix field's sub-fields can have nested nodes too, like a Link field's
+            $nestedBlockNodes = array_merge(
+                Hash::extract($subFieldInfo, 'blocks.{*}.{*}.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.fields.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.elements.{*}.node'),
+                Hash::extract($subFieldInfo, 'blocks.{*}.fields.{*}.elements.{*}.url.node'),
+            );
 
             if ($nestedBlockNodes) {
                 foreach ($nestedBlockNodes as $nestedBlockNode) {
@@ -186,7 +200,7 @@ class ContentBlock extends Field implements FieldInterface
      * @return array
      * @throws \yii\base\InvalidConfigException
      */
-    private function _getSubFields(ContentBlockField $field): array
+    private function _getSubFields($field): array
     {
         $fields = [];
         foreach ($field->getFieldLayout()?->getCustomFields() as $subField) {

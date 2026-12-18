@@ -36,16 +36,14 @@ test('numeric second segment is used directly', function() {
         ->toBe('3.blockHandle.fieldHandle');
 });
 
-test('non numeric second segment recurses until it finds one', function() {
-    // Each non-numeric segment gets stripped off the front and the search retries, until a
-    // numeric segment is found or there's nothing meaningful left to check.
+test('the first numeric segment after the first is used', function() {
+    // The block index is the first numeric segment after the first one, however far into the path.
     expect(getBlockKey(['A', 'B', 'C', '5', 'D'], 'blockHandle', 'fieldHandle'))
         ->toBe('5.blockHandle.fieldHandle');
 });
 
-test('running out of segments defaults to index zero', function() {
-    // Once fewer than 2 segments remain without ever finding a numeric one, it gives up and
-    // assumes block index 0 rather than recursing forever.
+test('a path without a numeric segment defaults to index zero', function() {
+    // With no numeric segment after the first one, there's no block index, so block 0 is used.
     expect(getBlockKey(['MatrixBlock', 'Images'], 'blockHandle', 'fieldHandle'))
         ->toBe('0.blockHandle.fieldHandle');
 
@@ -113,6 +111,26 @@ test('a block with only a title is kept', function() {
 
     expect($blocks)->toHaveCount(1);
     expect($blocks['new1']['title'])->toBe('Just a title');
+});
+
+test('a block with only a title and no field values is kept', function() {
+    // https://github.com/craftcms/feed-me/pull/1786 - when none of a block's custom fields
+    // had a value, the block had no "fields" key, which caused an "Undefined array key" error.
+    $blocks = parseMatrix([
+        'matrix/0/title' => 'Just a title',
+    ]);
+
+    expect($blocks)->toHaveCount(1);
+    expect($blocks['new1']['title'])->toBe('Just a title');
+});
+
+test('a block with only a text value and no title is kept', function() {
+    $blocks = parseMatrix([
+        'matrix/0/text' => 'Hello',
+    ]);
+
+    expect($blocks)->toHaveCount(1);
+    expect($blocks['new1']['fields']['text'])->toBe('Hello');
 });
 
 test('a block with only a date is kept', function() {

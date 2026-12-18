@@ -286,7 +286,7 @@ class User extends Element
         $value = $this->fetchSimpleValue($feedData, $fieldInfo);
 
         $upload = Hash::get($fieldInfo, 'options.upload');
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         // if the value in the feed is empty, return null or empty string depending on setEmptyValues setting
         if (empty($value)) {

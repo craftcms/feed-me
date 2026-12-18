@@ -248,7 +248,7 @@ class AssetHelper
      * @throws \craft\errors\VolumeException
      * @throws \yii\base\InvalidConfigException
      */
-    public static function indexExistingFile($urlFromFeed, string $conflict, $field = null, $element = null, $folderId = null, $newFilename = null): AssetElement|bool
+    public static function indexExistingFile($urlFromFeed, string $conflict, $field = null, $element = null, $folderId = null, $newFilename = null): ElementInterface|bool
     {
         // if the conflict strategy is to replace or create, just bail straight away
         // and allow for creation of the asset even the file exists
@@ -311,7 +311,7 @@ class AssetHelper
     {
         $uploadedAssets = [];
 
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         $tempFeedMePath = self::createTempFeedMePath();
 
@@ -321,7 +321,7 @@ class AssetHelper
             try {
                 $indexedAsset = self::indexExistingFile($url, $conflict, $field, $element, $folderId, $newFilename);
 
-                if ($indexedAsset instanceof AssetElement) {
+                if ($indexedAsset instanceof ElementInterface) {
                     $uploadedAssets[] = $indexedAsset->id;
                 } else {
                     $filename = $newFilename ? AssetsHelper::prepareAssetName($newFilename, false) : self::getRemoteUrlFilename($url);
@@ -388,7 +388,7 @@ class AssetHelper
         $uploadedAssets = [];
         $fetchedImageWithExtension = '';
 
-        $conflict = Hash::get($fieldInfo, 'options.conflict');
+        $conflict = Hash::get($fieldInfo, 'options.conflict', AssetElement::SCENARIO_INDEX);
 
         $tempFeedMePath = self::createTempFeedMePath();
 
@@ -445,7 +445,7 @@ class AssetHelper
      * @throws \craft\errors\VolumeException
      * @throws \yii\base\InvalidConfigException
      */
-    private static function createAsset(string $tempFilePath, string $filename, ?int $folderId, ?Assets $field, ?ElementInterface $element, string $conflict, bool $updateSearchIndexes): bool|int
+    private static function createAsset(string $tempFilePath, string $filename, ?int $folderId, $field, ?ElementInterface $element, string $conflict, bool $updateSearchIndexes): bool|int
     {
         $assets = Craft::$app->getAssets();
         $folder = self::_getAssetFolder($folderId, $field, $element);
@@ -682,7 +682,7 @@ class AssetHelper
      * @param ElementInterface|null $element
      * @return VolumeFolder
      */
-    private static function _getAssetFolder(?int $folderId, ?Assets $field, ?ElementInterface $element): VolumeFolder
+    private static function _getAssetFolder(?int $folderId, $field, ?ElementInterface $element): VolumeFolder
     {
         if (!$folderId) {
             if (!$field) {
@@ -698,5 +698,37 @@ class AssetHelper
         }
 
         return $folder;
+    }
+
+    /**
+     * Returns the file kinds that a selection condition group or rule limits assets to.
+     *
+     * Craft 6 stores an Assets field’s or Asset link type’s allowed kinds as File Type rules in its selection condition.
+     *
+     * Kinds are intersected across an AND group’s rules and combined across an OR group’s, where any rule that
+     * doesn’t limit kinds leaves the whole OR group unlimited.
+     *
+     * @param object $component
+     * @return string[]|null The kinds, or `null` if it doesn’t limit them
+     */
+    public static function getConditionKinds(object $component): ?array
+    {
+        if (is_a($component, 'CraftCms\Cms\Asset\Conditions\FileTypeConditionRule')) {
+            return $component->getValues() ?: null;
+        }
+
+        if (!is_a($component, 'CraftCms\Cms\Condition\Contracts\ConditionGroupInterface')) {
+            return null;
+        }
+
+        $kinds = array_map(fn($rule) => self::getConditionKinds($rule), $component->getRules());
+
+        if (($component->operator->value ?? 'and') === 'or') {
+            return !$kinds || in_array(null, $kinds, true) ? null : array_values(array_unique(array_merge(...$kinds)));
+        }
+
+        $kinds = array_filter($kinds, fn($kind) => $kind !== null);
+
+        return $kinds ? array_values(array_intersect(...$kinds)) : null;
     }
 }
