@@ -28,7 +28,7 @@ trait PluginTrait
     public static string $feedName = '';
 
     /**
-     * @var
+     * @var mixed
      */
     public static mixed $stepKey = null;
 

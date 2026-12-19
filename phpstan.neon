@@ -1,5 +1,6 @@
 includes:
     - vendor/craftcms/phpstan/phpstan.neon
+    - vendor/mspirkov/yii2-phpstan/extension.neon
 
 parameters:
     level: 1
@@ -15,3 +16,30 @@ parameters:
         - src/fields/DigitalProducts.php
         - src/fields/SimpleMap.php
         - src/fields/SuperTable.php
+    ignoreErrors:
+        # The `$levels` annotation will be fixed in Yii 2.0.56.
+        -
+            message: '#^Object option "levels" for yii\\log\\DbTarget must be int, array given\.$#'
+            identifier: mspirkovYii2.yiiCreateObjectValidation
+    mspirkovYii2:
+        enableAllRules: false
+        enableValidationRules: true
+        yiiAppTypes:
+            -
+                paths:
+                    - src
+                type: craft\console\Application|craft\web\Application
+            -
+                paths:
+                    - src/console
+                type: craft\console\Application
+                nullable: false
+            -
+                paths:
+                    - src/controllers
+                type: craft\web\Application
+                nullable: false
+        baseObjectConfigValidation:
+            skippedClasses:
+                -
+                    class: craft\models\FsListing

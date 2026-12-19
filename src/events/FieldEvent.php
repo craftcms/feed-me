@@ -10,32 +10,32 @@ class FieldEvent extends Event
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feed = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feedData = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldHandle = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldInfo = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $parsedValue = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $element = null;
 }

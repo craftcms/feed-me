@@ -26,7 +26,7 @@ abstract class Field extends Component
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feedData = null;
 
@@ -36,22 +36,22 @@ abstract class Field extends Component
     public ?string $fieldHandle = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldInfo = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $field = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feed = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $element = null;
 
