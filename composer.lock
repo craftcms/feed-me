@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "de8a46487d3d663e8c03284d240ec740",
+    "content-hash": "4e4633508da50751efdeb7afd6be0047",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -9104,16 +9104,16 @@
         },
         {
             "name": "mspirkov/yii2-phpstan",
-            "version": "0.22.0",
+            "version": "0.24.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/mspirkov/yii2-phpstan.git",
-                "reference": "091b17222e2bab689e7754eb617497069fb9910f"
+                "reference": "27fc3f6025c4d04cbfcba68a624b4e67833160d5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/mspirkov/yii2-phpstan/zipball/091b17222e2bab689e7754eb617497069fb9910f",
-                "reference": "091b17222e2bab689e7754eb617497069fb9910f",
+                "url": "https://api.github.com/repos/mspirkov/yii2-phpstan/zipball/27fc3f6025c4d04cbfcba68a624b4e67833160d5",
+                "reference": "27fc3f6025c4d04cbfcba68a624b4e67833160d5",
                 "shasum": ""
             },
             "require": {
@@ -9129,10 +9129,12 @@
                 "friendsofphp/php-cs-fixer": "^3.95",
                 "kubawerlos/php-cs-fixer-custom-fixers": "^3.37",
                 "mspirkov/yii2-db": "^0.3",
+                "nikic/php-parser": "^5.10",
                 "phpstan/phpstan-phpunit": "^2.1",
                 "phpstan/phpstan-strict-rules": "^2.1",
                 "phpunit/phpunit": "^9.6",
                 "rector/rector": "^2.9",
+                "shipmonk/composer-dependency-analyser": "^1.8",
                 "shipmonk/phpstan-rules": "^4.2",
                 "spaze/phpstan-disallowed-calls": "^4.15",
                 "yiisoft/yii2-mongodb": "^3.0",
@@ -9175,10 +9177,10 @@
             ],
             "support": {
                 "issues": "https://github.com/mspirkov/yii2-phpstan/issues",
-                "source": "https://github.com/mspirkov/yii2-phpstan/tree/0.22.0"
+                "source": "https://github.com/mspirkov/yii2-phpstan/tree/0.24.0"
             },
-            "time": "2026-12-12T09:58:37+00:00",
-            "published-time": "2026-12-12T10:00:43+00:00"
+            "time": "2026-12-19T11:31:12+00:00",
+            "published-time": "2026-12-19T11:32:55+00:00"
         },
         {
             "name": "myclabs/deep-copy",
