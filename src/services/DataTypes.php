@@ -399,6 +399,8 @@ class DataTypes extends Component
         $headers = Hash::get($options, 'headers');
 
         $cacheId = ($headers) ? $url . '#' . $element : $url . '#headers-' . $element;
+        // The cached data is already sliced, so the offset and limit must be part of the key
+        $cacheId .= '#' . (int)$offset . '-' . (int)$limit;
 
         // Check for some required options
         if (!$url || !$type) {
