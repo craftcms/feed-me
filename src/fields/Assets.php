@@ -121,7 +121,7 @@ class Assets extends Field implements FieldInterface
         $urlsToUpload = [];
         $base64ToUpload = [];
 
-        $filenamesFromFeed = $upload ? DataHelper::fetchArrayValue($this->feedData, $this->fieldInfo, 'options.filenameNode') : null;
+        $filenamesFromFeed = $upload ? DataHelper::fetchArrayValue($this->feedData, $this->fieldInfo, 'options.filenameNode', $this->feed) : null;
         if ($filenamesFromFeed) {
             // see https://github.com/craftcms/feed-me/issues/1471
             $filenamesFromFeed = array_splice($filenamesFromFeed, $nodeKey, count($value));

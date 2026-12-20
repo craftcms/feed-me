@@ -67,15 +67,17 @@ class DataHelper
     /**
      * @param $feedData
      * @param $fieldInfo
+     * @param string $nodeName
+     * @param array|FeedModel|null $feed
      * @return array|ArrayAccess|mixed
      */
-    public static function fetchArrayValue($feedData, $fieldInfo, $nodeName = 'node'): mixed
+    public static function fetchArrayValue($feedData, $fieldInfo, $nodeName = 'node', $feed = null): mixed
     {
         $value = null;
 
         $node = Hash::get($fieldInfo, $nodeName);
 
-        $dataDelimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
+        $dataDelimiter = Plugin::$plugin->service->getConfig('dataDelimiter', $feed['id'] ?? null);
 
         // Some fields require array, or multiple values like Elements, Checkboxes, etc., and we need to parse them differently.
         // Firstly, field mapping is set up like `MatrixBlock/Images` but actual feed is structured like `MatrixBlock/0/Images/0`.
@@ -156,7 +158,7 @@ class DataHelper
 
         $node = Hash::get($fieldInfo, 'node');
         $default = Hash::get($fieldInfo, 'default');
-        $dataDelimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
+        $dataDelimiter = Plugin::$plugin->service->getConfig('dataDelimiter', $feed['id'] ?? null);
 
         // Some fields require array, or multiple values like Elements, Checkboxes, etc., and we need to parse them differently.
         // Firstly, field mapping is set up like `MatrixBlock/Images` but actual feed is structured like `MatrixBlock/0/Images/0`.

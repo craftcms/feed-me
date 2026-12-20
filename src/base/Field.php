@@ -120,7 +120,7 @@ abstract class Field extends Component
      */
     public function fetchArrayValue(): mixed
     {
-        return DataHelper::fetchArrayValue($this->feedData, $this->fieldInfo);
+        return DataHelper::fetchArrayValue($this->feedData, $this->fieldInfo, 'node', $this->feed);
     }
 
     /**
@@ -196,7 +196,7 @@ abstract class Field extends Component
                 // in the same way, as it'll be parsed as an array, despite the actual values being likely a single value
                 // Even if it's an array of one size (importing one element), that's fine!
                 // There may be no data for it at all, e.g. when a Matrix block doesn't have the node
-                $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo) ?? [];
+                $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo, 'node', $this->feed) ?? [];
 
                 // Arrayed content doesn't provide defaults because it's unable to determine how many items it _should_ return
                 // This also checks if there was any data that corresponds on the same array index/level as our element

@@ -2,7 +2,11 @@
 
 namespace craft\feedme\tests\Unit\Helpers;
 
+use craft\feedme\elements\Entry;
+use craft\feedme\fields\Checkboxes;
 use craft\feedme\helpers\DataHelper;
+use craft\feedme\models\FeedModel;
+use craft\feedme\Plugin;
 
 test('is array value empty', function() {
     expect(DataHelper::isArrayValueEmpty(null))->toBeTrue();
@@ -118,4 +122,38 @@ it('preps non-string values for element match', function() {
     // was passed straight to `Db::escapeParam()` and `strcasecmp()`, which only take strings.
     expect(DataHelper::prepValueForElementMatch(['foo', 'or']))->toBe(['foo', 'or']);
     expect(DataHelper::prepValueForElementMatch(123))->toBe(123);
+});
+
+it('splits values by a per-feed `dataDelimiter`', function() {
+    $settings = Plugin::$plugin->getSettings();
+    $feedOptions = $settings->feedOptions;
+    $settings->feedOptions = [1 => ['dataDelimiter' => ',']];
+
+    try {
+        $fieldInfo = ['node' => 'tags'];
+        $feedData = ['tags' => 'News,Sports'];
+
+        expect(DataHelper::fetchArrayValue($feedData, $fieldInfo, 'node', ['id' => 1]))->toBe(['News', 'Sports'])
+            ->and(DataHelper::fetchValue($feedData, $fieldInfo, ['id' => 1]))->toBe(['News', 'Sports']);
+
+        // Other feeds keep the global delimiter.
+        expect(DataHelper::fetchArrayValue($feedData, $fieldInfo, 'node', ['id' => 2]))->toBe(['News,Sports'])
+            ->and(DataHelper::fetchValue($feedData, $fieldInfo, ['id' => 2]))->toBe('News,Sports');
+
+        // Fields pass their feed along.
+        $field = new Checkboxes();
+        $field->feed = ['id' => 1];
+        $field->feedData = $feedData;
+        $field->fieldInfo = $fieldInfo;
+
+        expect($field->fetchArrayValue())->toBe(['News', 'Sports']);
+
+        // So do elements.
+        $element = new Entry();
+        $element->feed = new FeedModel(['id' => 1]);
+
+        expect($element->fetchArrayValue($feedData, $fieldInfo))->toBe(['News', 'Sports']);
+    } finally {
+        $settings->feedOptions = $feedOptions;
+    }
 });
