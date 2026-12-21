@@ -39,7 +39,6 @@ parameters:
                     - src/controllers
                 type: craft\web\Application
                 nullable: false
-        baseObjectConfigValidation:
-            skippedClasses:
-                -
-                    class: craft\models\FsListing
+        skippedConfigClasses:
+            -
+                class: craft\models\FsListing
