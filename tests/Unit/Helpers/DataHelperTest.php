@@ -6,7 +6,7 @@ use craft\feedme\elements\Entry;
 use craft\feedme\fields\Checkboxes;
 use craft\feedme\helpers\DataHelper;
 use craft\feedme\models\FeedModel;
-use craft\feedme\Plugin;
+use craft\feedme\tests\Helpers\FeedOptions;
 
 test('is array value empty', function() {
     expect(DataHelper::isArrayValueEmpty(null))->toBeTrue();
@@ -125,11 +125,7 @@ it('preps non-string values for element match', function() {
 });
 
 it('splits values by a per-feed `dataDelimiter`', function() {
-    $settings = Plugin::$plugin->getSettings();
-    $feedOptions = $settings->feedOptions;
-    $settings->feedOptions = [1 => ['dataDelimiter' => ',']];
-
-    try {
+    FeedOptions::override([1 => ['dataDelimiter' => ',']], function() {
         $fieldInfo = ['node' => 'tags'];
         $feedData = ['tags' => 'News,Sports'];
 
@@ -153,7 +149,5 @@ it('splits values by a per-feed `dataDelimiter`', function() {
         $element->feed = new FeedModel(['id' => 1]);
 
         expect($element->fetchArrayValue($feedData, $fieldInfo))->toBe(['News', 'Sports']);
-    } finally {
-        $settings->feedOptions = $feedOptions;
-    }
+    });
 });
