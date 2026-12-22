@@ -47,8 +47,9 @@
     "pestphp/pest": "^3.0",
     "fakerphp/faker": "^1.19.0",
     "vlucas/phpdotenv": "^5.7",
-    "phpstan/phpstan": "^2.2",
-    "craftcms/commerce": "^5.0"
+    "phpstan/phpstan": "^2.4",
+    "craftcms/commerce": "^5.0",
+    "mspirkov/yii2-phpstan": "^1.0"
   },
   "autoload": {
     "psr-4": {

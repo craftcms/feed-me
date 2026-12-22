@@ -53,7 +53,7 @@ class DataTypes extends Component
     private array $_dataTypes = [];
 
     /**
-     * @var
+     * @var mixed
      */
     private mixed $_headers = null;
 

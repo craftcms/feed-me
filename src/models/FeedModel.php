@@ -93,12 +93,12 @@ class FeedModel extends Model
     public ?string $paginationNode = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldMapping = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldUnique = null;
 

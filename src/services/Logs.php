@@ -36,7 +36,7 @@ class Logs extends Component
     public int $maxLogFiles = 20;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fileMode = null;
 
@@ -51,7 +51,7 @@ class Logs extends Component
     public bool $rotateByCopy = true;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $logFile = null;
 

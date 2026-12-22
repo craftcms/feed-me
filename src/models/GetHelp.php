@@ -11,17 +11,17 @@ class GetHelp extends Model
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fromEmail = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feedIssue = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $message = null;
 
@@ -46,7 +46,7 @@ class GetHelp extends Model
     public bool $attachFields = false;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $attachment = null;
 

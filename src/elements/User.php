@@ -50,7 +50,7 @@ class User extends Element
     }
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $status = null;
 

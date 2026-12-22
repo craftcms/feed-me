@@ -10,22 +10,22 @@ class AssetFilenameEvent extends Event
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public $field;
 
     /**
-     * @var
+     * @var mixed
      */
     public $element;
 
     /**
-     * @var
+     * @var mixed
      */
     public $fieldValue;
 
     /**
-     * @var
+     * @var mixed
      */
     public $filenames;
 }

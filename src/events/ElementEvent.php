@@ -10,22 +10,22 @@ class ElementEvent extends Event
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feedData = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldHandle = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $fieldInfo = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $parsedValue = null;
 }

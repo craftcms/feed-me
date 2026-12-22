@@ -20,7 +20,7 @@ class FeedDataEvent extends Event
     public ?int $feedId = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $response = null;
 }
