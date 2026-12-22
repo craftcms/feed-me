@@ -140,7 +140,7 @@ abstract class Element extends Component implements ElementInterface
      */
     public function fetchArrayValue($feedData, $fieldInfo): mixed
     {
-        return DataHelper::fetchArrayValue($feedData, $fieldInfo);
+        return DataHelper::fetchArrayValue($feedData, $fieldInfo, 'node', $this->feed);
     }
 
 

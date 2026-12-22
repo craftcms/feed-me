@@ -289,7 +289,7 @@ class Matrix extends Field implements FieldInterface
     private function _getBlockFeedData(string $nodePath): array
     {
         $blockIndex = $this->_getBlockIndex($nodePath) ?? 0;
-        $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter');
+        $delimiter = Plugin::$plugin->service->getConfig('dataDelimiter', $this->feed['id'] ?? null);
         $blockData = [];
 
         foreach ($this->feedData as $path => $value) {

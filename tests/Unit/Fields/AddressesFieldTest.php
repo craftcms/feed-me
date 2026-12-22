@@ -2,7 +2,9 @@
 
 namespace craft\feedme\tests\Unit\Fields;
 
+use craft\elements\Address;
 use craft\feedme\fields\Addresses;
+use craft\feedme\tests\Helpers\FeedOptions;
 use ReflectionMethod;
 
 beforeEach(function() {
@@ -38,4 +40,18 @@ test('counts addresses with multi digit indexes', function() {
     }
 
     expect(getNumberOfAddresses($feedData, 'addresses/label'))->toBe(12);
+});
+
+test('splits native field values by a per-feed `dataDelimiter`', function() {
+    // https://github.com/craftcms/feed-me/issues/676
+    $address = new Address();
+    test()->service->feed = ['id' => 1];
+    test()->service->feedData = ['lines' => 'Home Street,Work Street'];
+
+    FeedOptions::override([1 => ['dataDelimiter' => ',']], function() use ($address) {
+        (new ReflectionMethod(Addresses::class, 'handleNativeFields'))
+            ->invoke(test()->service, $address, ['addressLine1' => ['node' => 'lines']], 1);
+    });
+
+    expect($address->addressLine1)->toBe('Work Street');
 });
