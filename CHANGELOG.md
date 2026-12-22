@@ -2,13 +2,14 @@
 
 ## Unreleased
 
-- Fixed a bug where per-feed `dataDelimiter` overrides in `feedOptions` were ignored. ([#676](https://github.com/craftcms/feed-me/issues/676))
-- Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
-- Added the `allowLoopbackForPrivateHosts` config setting. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
-- Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
-- Fixed a JavaScript error that prevented saving feed mappings when a relation field’s elements had a Link field. ([#1809](https://github.com/craftcms/feed-me/issues/1809))
-- Fixed a bug where feed URLs whose hostnames were only defined in the hosts file couldn’t be resolved. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
+- Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))
 - Log messages on the Logs page are now HTML-encoded before they’re rendered as Markdown, so HTML in a message is shown as text.
+- Added the `allowLoopbackForPrivateHosts` config setting. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
+- Updated craftcms/url-validator to 1.3.0. ([#1812](https://github.com/craftcms/feed-me/pull/1812))
+- Fixed a JavaScript error that prevented saving feed mappings when a relation field’s elements had a Link field. ([#1809](https://github.com/craftcms/feed-me/issues/1809), [#1811](https://github.com/craftcms/feed-me/pull/1811))
+- Fixed a bug where feed URLs whose hostnames were only defined in the hosts file couldn’t be resolved. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
+- Fixed a bug where per-feed `dataDelimiter` overrides in `feedOptions` were ignored. ([#676](https://github.com/craftcms/feed-me/issues/676), [#1816](https://github.com/craftcms/feed-me/pull/1816))
+- Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))
 - Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) XSS vulnerability. (GHSA-wm4v-xg9h-2f63)
 
 ## 6.20.0 - 2026-12-13
