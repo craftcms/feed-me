@@ -10,22 +10,22 @@ class FeedProcessEvent extends CancelableEvent
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feed = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $feedData = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $contentData = null;
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $element = null;
 }

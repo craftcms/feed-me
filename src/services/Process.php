@@ -45,7 +45,7 @@ class Process extends Component
     // =========================================================================
 
     /**
-     * @var
+     * @var mixed
      */
     public mixed $time_start = null;
 

@@ -140,7 +140,7 @@ abstract class Element extends Component implements ElementInterface
      */
     public function fetchArrayValue($feedData, $fieldInfo): mixed
     {
-        return DataHelper::fetchArrayValue($feedData, $fieldInfo);
+        return DataHelper::fetchArrayValue($feedData, $fieldInfo, 'node', $this->feed);
     }
 
 
@@ -213,7 +213,7 @@ abstract class Element extends Component implements ElementInterface
      */
     public function delete($elementIds): bool
     {
-        /** @var CraftElementInterface|string $class */
+        /** @var class-string<CraftElementInterface> $class */
         $class = $this->getElementClass();
         $elementsService = Craft::$app->getElements();
 
@@ -229,7 +229,7 @@ abstract class Element extends Component implements ElementInterface
      */
     public function disable($elementIds): bool
     {
-        /** @var CraftElementInterface|string $class */
+        /** @var class-string<CraftElementInterface> $class */
         $class = $this->getElementClass();
         $elementsService = Craft::$app->getElements();
 
@@ -253,7 +253,7 @@ abstract class Element extends Component implements ElementInterface
      */
     public function disableForSite(array $elementIds): bool
     {
-        /** @var CraftElementInterface|string $class */
+        /** @var class-string<CraftElementInterface> $class */
         $class = $this->getElementClass();
 
         /** @var ElementQuery $query */

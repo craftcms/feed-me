@@ -127,13 +127,21 @@ class Settings extends Model
     public array $allowedPrivateHosts = [];
 
     /**
+     * Whether the hosts in `allowedPrivateHosts` can also resolve to loopback addresses, e.g. `127.0.0.1`.
+     * Only takes effect when Craft’s `devMode` is enabled.
+     * @var bool
+     * @since 6.21.0
+     */
+    public bool $allowLoopbackForPrivateHosts = false;
+
+    /**
      * @inheritdoc
      */
     public function fields(): array
     {
         $fields = parent::fields();
-        // allowedPrivateHosts, clientOptions, requestOptions, feedOptions can't be set from the UI so no point in storing them in the project config
-        unset($fields['allowedPrivateHosts'], $fields['clientOptions'], $fields['requestOptions'], $fields['feedOptions']);
+        // allowedPrivateHosts, allowLoopbackForPrivateHosts, clientOptions, requestOptions, feedOptions can't be set from the UI so no point in storing them in the project config
+        unset($fields['allowedPrivateHosts'], $fields['allowLoopbackForPrivateHosts'], $fields['clientOptions'], $fields['requestOptions'], $fields['feedOptions']);
 
         return $fields;
     }
@@ -145,6 +153,7 @@ class Settings extends Model
     {
         return [
             'allowedPrivateHosts',
+            'allowLoopbackForPrivateHosts',
             'clientOptions',
             'requestOptions',
             'feedOptions',

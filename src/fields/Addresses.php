@@ -91,7 +91,7 @@ class Addresses extends Field implements FieldInterface
         $attributeValues = [];
         foreach ($nativeFields as $fieldHandle => $fieldInfo) {
             $default = Hash::get($fieldInfo, 'default');
-            $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo);
+            $fieldValue = DataHelper::fetchArrayValue($this->feedData, $fieldInfo, 'node', $this->feed);
 
             // Find the class to deal with the attribute
             $name = 'parse' . ucwords($fieldHandle);
