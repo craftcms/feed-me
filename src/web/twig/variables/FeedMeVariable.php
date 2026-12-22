@@ -26,7 +26,6 @@ use craft\fields\Number;
 use craft\fields\PlainText;
 use craft\fields\RadioButtons;
 use craft\fields\Time;
-use craft\fields\Url;
 use craft\fields\Users;
 use craft\helpers\DateTimeHelper;
 use craft\helpers\UrlHelper;
@@ -209,7 +208,6 @@ class FeedMeVariable extends ServiceLocator
             PlainText::class,
             RadioButtons::class,
             Time::class,
-            Url::class,
             'craft\ckeditor\Field',
             'craft\redactor\Field',
             AltField::class,

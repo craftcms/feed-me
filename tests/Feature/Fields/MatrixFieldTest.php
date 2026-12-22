@@ -9,6 +9,7 @@ use craft\feedme\events\AssetFilenameEvent;
 use craft\feedme\fields\Assets;
 use craft\feedme\fields\Matrix;
 use craft\feedme\tests\Helpers\ElementFactory;
+use craft\feedme\tests\Helpers\FeedOptions;
 use craft\fieldlayoutelements\CustomField;
 use craft\fields\Assets as AssetsField;
 use craft\fields\Matrix as MatrixField;
@@ -35,6 +36,12 @@ beforeEach(function() {
 
     $this->volume = ElementFactory::createVolume(['fieldLayout' => $assetFieldLayout]);
 });
+
+// https://github.com/craftcms/feed-me/issues/676 - a feed's own `dataDelimiter` was ignored.
+dataset('delimiters', [
+    'the default delimiter' => ['-|-', []],
+    'a per-feed delimiter' => [',', [1 => ['dataDelimiter' => ',']]],
+]);
 
 /**
  * Parses `$feedData` into a `matrix` field - see {@see matrixWithImages()}.
@@ -175,26 +182,26 @@ it('reads sub-fields mapped to nodes outside the blocks', function() {
     expect(captionOf($second))->toBe('Photo source');
 });
 
-it('gives each block its own sub-field values from delimited nodes outside the blocks', function() {
+it('gives each block its own sub-field values from delimited nodes outside the blocks', function(string $delimiter, array $feedOptions) {
     // Values are picked from the list by the block's index. Re-indexing each block to 0 for
     // its sub-fields made every block pick the first value.
     $first = ElementFactory::createAsset($this->volume);
     $second = ElementFactory::createAsset($this->volume);
 
-    parseMatrixWithImages([
+    FeedOptions::override($feedOptions, fn() => parseMatrixWithImages([
         'matrix/0/heading' => 'First heading',
         'matrix/0/image' => (string)$first->id,
         'matrix/1/heading' => 'Second heading',
         'matrix/1/image' => (string)$second->id,
-        'alts' => 'First alt-|-Second alt',
-        'captions' => 'First caption-|-Second caption',
-    ], 'alts', 'captions');
+        'alts' => "First alt{$delimiter}Second alt",
+        'captions' => "First caption{$delimiter}Second caption",
+    ], 'alts', 'captions'));
 
     expect(altOf($first))->toBe('First alt');
     expect(captionOf($first))->toBe('First caption');
     expect(altOf($second))->toBe('Second alt');
     expect(captionOf($second))->toBe('Second caption');
-});
+})->with('delimiters');
 
 it('gives every image in a single block the sub-fields mapped alongside them', function() {
     // A block that isn't in an array (e.g. a nested Matrix) has no block index in its paths,
@@ -307,7 +314,7 @@ it('finds the blocks of a Matrix field with only images mapped, wrapped in their
     expect(captionOf($third))->toBe('Second caption');
 });
 
-it('gives each block its own filename from a delimited node outside the blocks', function() {
+it('gives each block its own filename from a delimited node outside the blocks', function(string $delimiter, array $feedOptions) {
     // Filenames are picked from the list by the block's index. Re-indexing each block to 0 for
     // its sub-fields made every block pick the first filename.
     $first = ElementFactory::createAsset($this->volume);
@@ -318,7 +325,7 @@ it('gives each block its own filename from a delimited node outside the blocks',
         'matrix/0/image' => (string)$first->id,
         'matrix/1/heading' => 'Second heading',
         'matrix/1/image' => (string)$second->id,
-        'filenames' => 'first.jpg-|-second.jpg',
+        'filenames' => "first.jpg{$delimiter}second.jpg",
     ], 'matrix/alt', 'matrix/caption');
     $service->fieldInfo['blocks']['block']['fields']['images']['options'] += [
         'upload' => true,
@@ -333,10 +340,10 @@ it('gives each block its own filename from a delimited node outside the blocks',
     Event::on(Assets::class, Assets::EVENT_ASSET_FILENAME, $handler);
 
     try {
-        $service->parseField();
+        FeedOptions::override($feedOptions, fn() => $service->parseField());
     } finally {
         Event::off(Assets::class, Assets::EVENT_ASSET_FILENAME, $handler);
     }
 
     expect($filenames)->toBe([['first.jpg'], ['second.jpg']]);
-});
+})->with('delimiters');

@@ -25,3 +25,7 @@ test-results
 ## TESTS
 /tests/_craft/storage
 /tests/_craft/.env
+
+## AMP ORBS
+.amp/portals/*
+.amp/databases/

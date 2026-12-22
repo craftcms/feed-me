@@ -165,9 +165,13 @@ class BaseHelper
      */
     public static function urlValidator(): UrlValidator
     {
+        $settings = Plugin::$plugin->getSettings();
+
         return new UrlValidator(options: [
             // only the hosts listed in config/feed-me.php can resolve to private IP addresses
-            'allowedPrivateHosts' => Plugin::$plugin->getSettings()->allowedPrivateHosts,
+            'allowedPrivateHosts' => $settings->allowedPrivateHosts,
+            // and to loopback addresses, but only when opted in and in dev mode
+            'allowLoopbackForPrivateHosts' => $settings->allowLoopbackForPrivateHosts && Craft::$app->getConfig()->getGeneral()->devMode,
         ]);
     }
 

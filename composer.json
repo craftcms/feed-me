@@ -36,7 +36,7 @@
     "nesbot/carbon": "^2.10|^3.0.0",
     "league/csv": "^9.0",
     "seld/jsonlint": "^1.7",
-    "craftcms/url-validator": "^1.2"
+    "craftcms/url-validator": "^1.3.0"
   },
   "suggest": {
     "craftcms/yii2-adapter": "Required on Craft CMS 6, where it provides the Craft 5 APIs that Feed Me uses. It can’t be installed on Craft CMS 5."

@@ -2,8 +2,12 @@
 
 ## Unreleased
 
+- Fixed a bug where per-feed `dataDelimiter` overrides in `feedOptions` were ignored. ([#676](https://github.com/craftcms/feed-me/issues/676))
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+- Added the `allowLoopbackForPrivateHosts` config setting. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
 - Fixed a bug where the field mapping screen hid the header of a Link, Table, or similar field when it was the first field in a Matrix block’s tab. ([#1791](https://github.com/craftcms/feed-me/issues/1791))
+- Fixed a JavaScript error that prevented saving feed mappings when a relation field’s elements had a Link field. ([#1809](https://github.com/craftcms/feed-me/issues/1809))
+- Fixed a bug where feed URLs whose hostnames were only defined in the hosts file couldn’t be resolved. ([#1810](https://github.com/craftcms/feed-me/issues/1810), [#1812](https://github.com/craftcms/feed-me/pull/1812))
 
 ## 6.20.0 - 2026-12-13
 
@@ -67,7 +71,7 @@
 
 ## 6.15.2 - 2026-09-15
 
-- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) authorization bypass vulnerability. ([GHSA-h39w-mqrj-63wh](https://github.com/craftcms/feed-me/security/advisories/GHSA-h39w-mqrj-63wh))
+- Fixed a [moderate-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) authorization bypass vulnerability. (GHSA-h39w-mqrj-63wh)
 
 ## 6.15.1 - 2026-08-28
 
@@ -82,12 +86,12 @@
 - Fixed a bug where a “No stock value was present” error was logged for Commerce Product variants even when the Stock field was set to “Don’t import”. ([#1760](https://github.com/craftcms/feed-me/pull/1760))
 - Fixed a bug where users trying to use a URL field as a unique identifier would get an error since Craft 5.4.10.1. ([#1756](https://github.com/craftcms/feed-me/pull/1756))
 - Fixed a bug where you couldn’t import text into a native alt field for an asset, but only via an Assets field and the sub-field mechanism. ([#1761](https://github.com/craftcms/feed-me/pull/1761))
-- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. ([GHSA-wq63-9pmc-5mwx](https://github.com/craftcms/feed-me/security/advisories/GHSA-wq63-9pmc-5mwx))
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-wq63-9pmc-5mwx)
 
 ## 6.14.0 - 2026-07-08
 
-- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) Remote Code Execution (RCE) vulnerability when the `parseTwig` config setting is enabled. ([GHSA-r7f2-vrpq-8xhm](https://github.com/craftcms/feed-me/security/advisories/GHSA-r7f2-vrpq-8xhm))
-- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. ([GHSA-xhcc-j4vq-7qvh](https://github.com/craftcms/feed-me/security/advisories/GHSA-xhcc-j4vq-7qvh))
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) Remote Code Execution (RCE) vulnerability when the `parseTwig` config setting is enabled. (GHSA-r7f2-vrpq-8xhm)
+- Fixed a [high-severity](https://github.com/craftcms/cms/security/policy#severity--remediation) SSRF vulnerability. (GHSA-xhcc-j4vq-7qvh)
 
 ## 6.13.0.1 - 2026-05-28
 
