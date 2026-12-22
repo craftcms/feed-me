@@ -26,6 +26,7 @@ return [
         'assetDownloadCurl' => false,
         'assetDownloadGuzzle' => true,
         'allowedPrivateHosts' => [],
+        'allowLoopbackForPrivateHosts' => false,
         'feedOptions' => [
             '1' => [
                 'feedUrl' => 'https://specialurl.io/feed.json',
@@ -57,6 +58,7 @@ return [
 - `assetDownloadGuzzle` — _Deprecated._ Whether to use Guzzle to download assets from a remote source. Defaults to `true`. When set to `false`, Feed Me will use curl if `assetDownloadCurl` is enabled, or `fopen()` otherwise.
 - `assetDownloadCurl` — _Deprecated._ Whether to use curl to download assets from a remote source. Only takes effect when `assetDownloadGuzzle` is set to `false`. If both settings are `false`, Feed Me falls back to `fopen()`.
 - `allowedPrivateHosts` — Hostnames that are allowed to resolve to private IP addresses (e.g. `10.0.0.0/8`, `192.168.0.0/16`), for feeds and assets served from internal services. By default, URLs that resolve to private IP addresses are rejected. Can only be set in `config/feed-me.php`, and not per feed via `feedOptions`. See [Example `allowedPrivateHosts`](#example-allowedprivatehosts).
+- `allowLoopbackForPrivateHosts` — Whether the hosts in `allowedPrivateHosts` can also resolve to loopback addresses (e.g. `127.0.0.1`), such as a feed served by the same local site. Defaults to `false`. Only takes effect when Craft’s [`devMode`](https://craftcms.com/docs/5.x/reference/config/general.html#devmode) is enabled. Can only be set in `config/feed-me.php`, and not per feed via `feedOptions`.
 - `feedOptions` — Provide an array of any of the above options (or [feed settings](../feature-tour/feed-overview.md)) to set or override for specific feeds, keyed by their existing feed IDs. _Note that feed IDs may be different across environments!_
 
 ::: warning
@@ -94,7 +96,7 @@ Use an exact hostname, or a leading `*.` wildcard to match any subdomain (`*.sit
 ],
 ```
 
-Only the private IP range check is relaxed for these hosts. Loopback, link-local and cloud metadata addresses are still rejected.
+Only the private IP range check is relaxed for these hosts. Loopback, link-local and cloud metadata addresses are still rejected. To allow loopback addresses in local development, enable `allowLoopbackForPrivateHosts`.
 
 ::: warning
 Only list hostnames whose DNS you control, and list individual services rather than whole internal domains.
