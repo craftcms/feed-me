@@ -1,6 +1,6 @@
 # Release Notes for Feed Me
 
-## Unreleased
+## 6.21.0 - 2026-12-21
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))
 - Log messages on the Logs page are now HTML-encoded before they’re rendered as Markdown, so HTML in a message is shown as text.
