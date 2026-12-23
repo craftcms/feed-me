@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Feed requests no longer send credentials from `clientOptions` or `config/guzzle.php`, or any `requestOptions`, to URLs on a different origin than the feed URL, such as a pagination URL on another host.
+
 ## 6.21.0 - 2026-12-21
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))

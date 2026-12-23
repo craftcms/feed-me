@@ -50,6 +50,8 @@ Some feeds paginate their content due to their sheer size. This is also a good i
 
 Use this option to select the node in your feed that contains the full URL to the next collection of items. Feed Me will automatically spawn a new queue job to process this new set of data after the first page has finished.
 
+If the pagination URL is on a different origin (scheme, host, or port) than the feed URL, Feed Me fetches it without the credentials and `requestOptions` set in your [configuration](../get-started/configuration.md).
+
 ::: warning
 Your pagination URL can’t be nested within an array or numerically-indexed key in your feed.
 :::

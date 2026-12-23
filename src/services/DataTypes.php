@@ -24,7 +24,10 @@ use craft\helpers\Component as ComponentHelper;
 use CraftCms\UrlValidator\GuzzleMiddleware;
 use CraftCms\UrlValidator\UrlValidationException;
 use Exception;
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
 use GuzzleHttp\RequestOptions;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
@@ -233,6 +236,14 @@ class DataTypes extends Component
         try {
             $client = Plugin::$plugin->service->createGuzzleClient($feedId);
             $options = Plugin::$plugin->service->getRequestOptions($feedId);
+
+            // a feed can point to a URL on another origin, such as its next page, so only send
+            // the feed's credentials and request options to the origin of its saved feed URL
+            if ($feedId && $this->isCrossOriginFromFeed($url, $feedId)) {
+                $client = $this->withoutCredentials($client);
+                $options = [];
+            }
+
             // Pin the hostname/port to the IPs we just validated.
             $options['curl'][CURLOPT_RESOLVE] = $curlOptResolve;
 
@@ -526,6 +537,35 @@ class DataTypes extends Component
         Event::trigger(static::class, self::EVENT_AFTER_FETCH_FEED, $event);
 
         return $event->response;
+    }
+
+    /**
+     * Returns whether a URL is on a different origin (scheme, host, and port) than the saved feed's URL.
+     */
+    private function isCrossOriginFromFeed(string $url, int $feedId): bool
+    {
+        $feedUrl = Plugin::$plugin->feeds->getFeedById($feedId)?->feedUrl;
+        $feedUrl = $feedUrl ? Craft::getAlias($feedUrl) : null;
+
+        return !$feedUrl || UriComparator::isCrossOrigin(new Uri($feedUrl), new Uri($url));
+    }
+
+    /**
+     * Returns a copy of a client without the credentials from its config,
+     * the same ones remote asset downloads leave out for other origins.
+     */
+    private function withoutCredentials(Client $client): Client
+    {
+        $config = $client->getConfig();
+        unset($config['auth'], $config['cookies'], $config['cert'], $config['ssl_key']);
+
+        foreach (array_keys($config['headers'] ?? []) as $name) {
+            if (in_array(strtolower($name), ['authorization', 'cookie'], true)) {
+                unset($config['headers'][$name]);
+            }
+        }
+
+        return Craft::createObject(Client::class, [$config]);
     }
 
     private function isFilepathAllowed(string $filepath): bool
