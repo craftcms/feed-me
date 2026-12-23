@@ -24,8 +24,14 @@ use craft\helpers\Component as ComponentHelper;
 use CraftCms\UrlValidator\GuzzleMiddleware;
 use CraftCms\UrlValidator\UrlValidationException;
 use Exception;
+use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
+use Psr\Http\Message\RequestInterface;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
 
@@ -233,6 +239,21 @@ class DataTypes extends Component
         try {
             $client = Plugin::$plugin->service->createGuzzleClient($feedId);
             $options = Plugin::$plugin->service->getRequestOptions($feedId);
+
+            // a feed can point to a URL on another origin, such as its next page, so only send
+            // the feed's credentials and request options to the origin of its saved feed URL
+            if ($feedId) {
+                $feedUrl = Plugin::$plugin->feeds->getFeedById($feedId)?->feedUrl;
+                $feedUri = $feedUrl ? new Uri(Craft::getAlias($feedUrl)) : null;
+
+                if (!$feedUri || UriComparator::isCrossOrigin($feedUri, new Uri($url))) {
+                    $client = $this->withoutCredentials($client);
+                    $options = [];
+                } else {
+                    $client = $this->withSameOriginCredentials($client, $feedUri, array_keys($options['headers'] ?? []));
+                }
+            }
+
             // Pin the hostname/port to the IPs we just validated.
             $options['curl'][CURLOPT_RESOLVE] = $curlOptResolve;
 
@@ -526,6 +547,60 @@ class DataTypes extends Component
         Event::trigger(static::class, self::EVENT_AFTER_FETCH_FEED, $event);
 
         return $event->response;
+    }
+
+    /**
+     * Returns a copy of a client without the credentials from its config,
+     * the same ones remote asset downloads leave out for other origins.
+     */
+    private function withoutCredentials(Client $client): Client
+    {
+        $config = $client->getConfig();
+        unset($config['auth'], $config['cookies'], $config['cert'], $config['ssl_key']);
+
+        foreach (array_keys($config['headers'] ?? []) as $name) {
+            if (in_array(strtolower($name), ['authorization', 'cookie'], true)) {
+                unset($config['headers'][$name]);
+            }
+        }
+
+        return Craft::createObject(Client::class, [$config]);
+    }
+
+    /**
+     * Returns a copy of a client that drops the feed's credentials from redirects to another origin than the feed URL.
+     *
+     * Guzzle only drops the `Authorization` and `Cookie` headers and curl's HTTP auth on cross-origin redirects,
+     * so this also drops the client certificate, raw curl options, the `Referer` header, the request body, and the headers set in the feed's request options.
+     * The URL validator's middleware runs after this one, so it still pins each hop with `CURLOPT_RESOLVE`.
+     *
+     * @param string[] $headerNames
+     */
+    private function withSameOriginCredentials(Client $client, Uri $feedUri, array $headerNames): Client
+    {
+        $config = $client->getConfig();
+
+        if (!$config['handler'] instanceof HandlerStack) {
+            // redirects aren't followed without a handler stack
+            return $client;
+        }
+
+        // the stack might be used elsewhere, so add the middleware to a copy
+        $config['handler'] = clone $config['handler'];
+        $config['handler']->push(fn(callable $handler) => function(RequestInterface $request, array $options) use ($handler, $feedUri, $headerNames) {
+            if (UriComparator::isCrossOrigin($feedUri, $request->getUri())) {
+                // `Referer` can hold the feed URL's query, and a 307/308 redirect keeps the request body
+                foreach ([...$headerNames, 'Authorization', 'Cookie', 'Referer', 'Content-Type', 'Content-Length'] as $name) {
+                    $request = $request->withoutHeader($name);
+                }
+                $request = $request->withBody(Utils::streamFor(''));
+                unset($options['cert'], $options['ssl_key'], $options['curl']);
+            }
+
+            return $handler($request, $options);
+        }, 'feed-me:same-origin-credentials');
+
+        return Craft::createObject(Client::class, [$config]);
     }
 
     private function isFilepathAllowed(string $filepath): bool
