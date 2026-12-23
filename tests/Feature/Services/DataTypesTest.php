@@ -21,7 +21,8 @@ beforeEach(function() {
     ];
 
     $this->requests = [];
-    $handler = HandlerStack::create(new MockHandler(array_fill(0, 5, new Response(200, [], '{}'))));
+    $this->mock = new MockHandler(array_fill(0, 5, new Response(200, [], '{}')));
+    $handler = HandlerStack::create($this->mock);
     $handler->push(Middleware::history($this->requests));
 
     $this->settings->clientOptions = [
@@ -115,4 +116,36 @@ it('uses per-feed request options on the feed URL origin', function() {
     Plugin::$plugin->data->getRawData('https://example.com/feed.json?page=2', $this->feed->id);
 
     expect(($this->sentRequest)()->getHeaderLine('X-Api-Key'))->toBe('feed-secret');
+});
+
+it('sends no feed credentials when the feed URL redirects to another origin', function() {
+    $this->mock->reset();
+    $this->mock->append(
+        new Response(302, ['Location' => 'https://example.org/elsewhere']),
+        new Response(200, [], '{}'),
+    );
+
+    $response = Plugin::$plugin->data->getRawData('https://example.com/feed.json', $this->feed->id);
+
+    expect($response['success'])->toBeTrue();
+    // the history middleware sees each request before credentials are dropped, so check what the handler got
+    $request = $this->mock->getLastRequest();
+    expect((string)$request->getUri())->toBe('https://example.org/elsewhere');
+    expect($request->hasHeader('Authorization'))->toBeFalse();
+    expect($request->hasHeader('X-Api-Key'))->toBeFalse();
+    expect($request->getHeaderLine('X-Client'))->toBe('kept');
+});
+
+it('keeps the feed credentials when the feed URL redirects to its own origin', function() {
+    $this->mock->reset();
+    $this->mock->append(
+        new Response(302, ['Location' => 'https://example.com/feed-v2.json']),
+        new Response(200, [], '{}'),
+    );
+
+    Plugin::$plugin->data->getRawData('https://example.com/feed.json', $this->feed->id);
+
+    $request = $this->mock->getLastRequest();
+    expect((string)$request->getUri())->toBe('https://example.com/feed-v2.json');
+    expect($request->getHeaderLine('X-Api-Key'))->toBe('request-secret');
 });

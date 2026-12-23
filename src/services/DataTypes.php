@@ -26,9 +26,11 @@ use CraftCms\UrlValidator\UrlValidationException;
 use Exception;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriComparator;
 use GuzzleHttp\RequestOptions;
+use Psr\Http\Message\RequestInterface;
 use yii\base\Event;
 use yii\base\InvalidConfigException;
 
@@ -239,9 +241,16 @@ class DataTypes extends Component
 
             // a feed can point to a URL on another origin, such as its next page, so only send
             // the feed's credentials and request options to the origin of its saved feed URL
-            if ($feedId && $this->isCrossOriginFromFeed($url, $feedId)) {
-                $client = $this->withoutCredentials($client);
-                $options = [];
+            if ($feedId) {
+                $feedUrl = Plugin::$plugin->feeds->getFeedById($feedId)?->feedUrl;
+                $feedUri = $feedUrl ? new Uri(Craft::getAlias($feedUrl)) : null;
+
+                if (!$feedUri || UriComparator::isCrossOrigin($feedUri, new Uri($url))) {
+                    $client = $this->withoutCredentials($client);
+                    $options = [];
+                } else {
+                    $client = $this->withSameOriginCredentials($client, $feedUri, array_keys($options['headers'] ?? []));
+                }
             }
 
             // Pin the hostname/port to the IPs we just validated.
@@ -540,17 +549,6 @@ class DataTypes extends Component
     }
 
     /**
-     * Returns whether a URL is on a different origin (scheme, host, and port) than the saved feed's URL.
-     */
-    private function isCrossOriginFromFeed(string $url, int $feedId): bool
-    {
-        $feedUrl = Plugin::$plugin->feeds->getFeedById($feedId)?->feedUrl;
-        $feedUrl = $feedUrl ? Craft::getAlias($feedUrl) : null;
-
-        return !$feedUrl || UriComparator::isCrossOrigin(new Uri($feedUrl), new Uri($url));
-    }
-
-    /**
      * Returns a copy of a client without the credentials from its config,
      * the same ones remote asset downloads leave out for other origins.
      */
@@ -564,6 +562,39 @@ class DataTypes extends Component
                 unset($config['headers'][$name]);
             }
         }
+
+        return Craft::createObject(Client::class, [$config]);
+    }
+
+    /**
+     * Returns a copy of a client that drops the feed's credentials from redirects to another origin than the feed URL.
+     *
+     * Guzzle only drops the `Authorization` and `Cookie` headers and curl's HTTP auth on cross-origin redirects,
+     * so this also drops the client certificate and the headers set in the feed's request options.
+     *
+     * @param string[] $headerNames
+     */
+    private function withSameOriginCredentials(Client $client, Uri $feedUri, array $headerNames): Client
+    {
+        $config = $client->getConfig();
+
+        if (!$config['handler'] instanceof HandlerStack) {
+            // redirects aren't followed without a handler stack
+            return $client;
+        }
+
+        // the stack might be used elsewhere, so add the middleware to a copy
+        $config['handler'] = clone $config['handler'];
+        $config['handler']->push(fn(callable $handler) => function(RequestInterface $request, array $options) use ($handler, $feedUri, $headerNames) {
+            if (UriComparator::isCrossOrigin($feedUri, $request->getUri())) {
+                foreach ([...$headerNames, 'Authorization', 'Cookie'] as $name) {
+                    $request = $request->withoutHeader($name);
+                }
+                unset($options['cert'], $options['ssl_key'], $options['curl'][CURLOPT_HTTPAUTH], $options['curl'][CURLOPT_USERPWD]);
+            }
+
+            return $handler($request, $options);
+        }, 'feed-me:same-origin-credentials');
 
         return Craft::createObject(Client::class, [$config]);
     }
