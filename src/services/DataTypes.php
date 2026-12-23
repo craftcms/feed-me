@@ -29,6 +29,7 @@ use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriComparator;
+use GuzzleHttp\Psr7\Utils;
 use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\RequestInterface;
 use yii\base\Event;
@@ -570,7 +571,7 @@ class DataTypes extends Component
      * Returns a copy of a client that drops the feed's credentials from redirects to another origin than the feed URL.
      *
      * Guzzle only drops the `Authorization` and `Cookie` headers and curl's HTTP auth on cross-origin redirects,
-     * so this also drops the client certificate, raw curl options, and the headers set in the feed's request options.
+     * so this also drops the client certificate, raw curl options, the `Referer` header, the request body, and the headers set in the feed's request options.
      * The URL validator's middleware runs after this one, so it still pins each hop with `CURLOPT_RESOLVE`.
      *
      * @param string[] $headerNames
@@ -588,9 +589,11 @@ class DataTypes extends Component
         $config['handler'] = clone $config['handler'];
         $config['handler']->push(fn(callable $handler) => function(RequestInterface $request, array $options) use ($handler, $feedUri, $headerNames) {
             if (UriComparator::isCrossOrigin($feedUri, $request->getUri())) {
-                foreach ([...$headerNames, 'Authorization', 'Cookie'] as $name) {
+                // `Referer` can hold the feed URL's query, and a 307/308 redirect keeps the request body
+                foreach ([...$headerNames, 'Authorization', 'Cookie', 'Referer', 'Content-Type', 'Content-Length'] as $name) {
                     $request = $request->withoutHeader($name);
                 }
+                $request = $request->withBody(Utils::streamFor(''));
                 unset($options['cert'], $options['ssl_key'], $options['curl']);
             }
 

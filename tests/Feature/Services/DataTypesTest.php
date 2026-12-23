@@ -121,9 +121,13 @@ it('uses per-feed request options on the feed URL origin', function() {
 it('sends no feed credentials when the feed URL redirects to another origin', function() {
     $this->settings->requestOptions['cert'] = '/path/to/client.pem';
     $this->settings->requestOptions['curl'] = [CURLOPT_SSLKEY => '/path/to/client.key'];
+    $this->settings->requestOptions['query'] = ['api_key' => 'query-secret'];
+    $this->settings->requestOptions['allow_redirects'] = ['referer' => true];
+    $this->settings->requestOptions['body'] = 'token=body-secret';
     $this->mock->reset();
     $this->mock->append(
-        new Response(302, ['Location' => 'https://example.org/elsewhere']),
+        // a 307 keeps the request body
+        new Response(307, ['Location' => 'https://example.org/elsewhere']),
         new Response(200, [], '{}'),
     );
 
@@ -136,6 +140,8 @@ it('sends no feed credentials when the feed URL redirects to another origin', fu
     expect($request->hasHeader('Authorization'))->toBeFalse();
     expect($request->hasHeader('X-Api-Key'))->toBeFalse();
     expect($request->getHeaderLine('X-Client'))->toBe('kept');
+    expect($request->hasHeader('Referer'))->toBeFalse();
+    expect((string)$request->getBody())->toBe('');
     $options = $this->mock->getLastOptions();
     expect($options)->not->toHaveKey('cert');
     expect($options['curl'])->not->toHaveKey(CURLOPT_SSLKEY);
