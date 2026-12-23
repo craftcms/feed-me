@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a bug where `craft.feedme.feed()` and `craft.feedme.feedHeaders()` could return cached results from a call with a different `limit` or `offset`.
+
 ## 6.21.0 - 2026-12-21
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))

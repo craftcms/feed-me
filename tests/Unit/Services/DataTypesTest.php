@@ -2,7 +2,10 @@
 
 namespace craft\feedme\tests\Unit\Services;
 
+use craft\feedme\events\FeedDataEvent;
 use craft\feedme\Plugin;
+use craft\feedme\services\DataTypes;
+use yii\base\Event;
 
 it('gets feed nodes', function() {
     $data = [
@@ -67,4 +70,24 @@ it('finds primary element', function() {
 
     // Nothing to search at all.
     expect(Plugin::$plugin->data->findPrimaryElement('item', []))->toBeFalse();
+});
+
+it('caches template feeds separately per limit and offset', function() {
+    $respond = function(FeedDataEvent $event) {
+        $event->response = ['success' => true, 'data' => '[{"title":"One"},{"title":"Two"},{"title":"Three"}]'];
+    };
+    Event::on(DataTypes::class, DataTypes::EVENT_BEFORE_FETCH_FEED, $respond);
+
+    // A unique URL, so nothing cached by an earlier run is picked up.
+    $options = ['url' => 'https://example.test/' . uniqid() . '.json', 'type' => 'json', 'cache' => 60];
+    $titles = fn(array $extra) => array_column(Plugin::$plugin->data->getFeedForTemplate($options + $extra), 'title');
+
+    try {
+        expect($titles(['limit' => 1]))->toBe(['One']);
+        expect($titles(['limit' => 2]))->toBe(['One', 'Two']);
+        expect($titles(['limit' => 1, 'offset' => 1]))->toBe(['Two']);
+        expect($titles([]))->toBe(['One', 'Two', 'Three']);
+    } finally {
+        Event::off(DataTypes::class, DataTypes::EVENT_BEFORE_FETCH_FEED, $respond);
+    }
 });
