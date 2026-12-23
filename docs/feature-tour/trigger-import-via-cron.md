@@ -20,6 +20,21 @@ This URL includes a sensitive, feed-specific `passkey` that protects anonymous c
 If you suspect a passkey is compromised, you can set a new one by visiting the feed’s **Edit** screen and replacing the **Passkey** field of sufficient length and complexity.
 :::
 
+### Importing from a different URL
+
+Add a `url` parameter to the Direct Feed URL to import from a different source for that one run, using the feed’s saved settings and field mapping:
+
+```
+https://my-project.ddev.site/index.php?action=feed-me/feeds/run-task&direct=1&feedId=1&passkey=FwafY5kg3c&url=https%3A%2F%2Fexample.com%2Ffeed-2026-12.json
+```
+
+This is useful when your source publishes each batch at a new address. The data at that URL must have the same structure as the feed’s saved source, or the mapping won’t match. Feed Me applies the same checks to this URL as to the feed’s saved one (including [`allowedPrivateHosts`](../get-started/configuration.md)), and the feed’s saved URL stays the same.
+
+::: warning
+Anyone with a feed’s passkey can use `url` to import their own content into your site, with everything the feed’s mapping allows, such as creating and updating elements and setting their status.
+Only give a Direct Feed URL to services you trust as much as a person who can edit the feed, and keep it out of places others can read, such as shared logs.
+:::
+
 ## Console command
 
 You can also trigger your feed to process via a console command by passing in a comma-separated list of feed IDs to process.
