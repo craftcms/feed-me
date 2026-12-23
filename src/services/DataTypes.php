@@ -570,7 +570,8 @@ class DataTypes extends Component
      * Returns a copy of a client that drops the feed's credentials from redirects to another origin than the feed URL.
      *
      * Guzzle only drops the `Authorization` and `Cookie` headers and curl's HTTP auth on cross-origin redirects,
-     * so this also drops the client certificate and the headers set in the feed's request options.
+     * so this also drops the client certificate, raw curl options, and the headers set in the feed's request options.
+     * The URL validator's middleware runs after this one, so it still pins each hop with `CURLOPT_RESOLVE`.
      *
      * @param string[] $headerNames
      */
@@ -590,7 +591,7 @@ class DataTypes extends Component
                 foreach ([...$headerNames, 'Authorization', 'Cookie'] as $name) {
                     $request = $request->withoutHeader($name);
                 }
-                unset($options['cert'], $options['ssl_key'], $options['curl'][CURLOPT_HTTPAUTH], $options['curl'][CURLOPT_USERPWD]);
+                unset($options['cert'], $options['ssl_key'], $options['curl']);
             }
 
             return $handler($request, $options);
