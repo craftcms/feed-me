@@ -20,6 +20,7 @@ use craft\helpers\ArrayHelper;
 use craft\helpers\FileHelper;
 use craft\helpers\Json;
 use craft\helpers\StringHelper;
+use Throwable;
 use yii\base\Exception;
 
 class Process extends Component
@@ -171,10 +172,11 @@ class Process extends Component
      * @param $processedElementIds
      * @param $feedData
      * @param $batchIndex
+     * @param bool $continueOnError
      * @return mixed|void
      * @throws \Exception
      */
-    public function processFeed($step, $feed, &$processedElementIds, $feedData, $batchIndex = 0)
+    public function processFeed($step, $feed, &$processedElementIds, $feedData, $batchIndex = 0, bool $continueOnError = false)
     {
         $attributeData = [];
         $fieldData = [];
@@ -399,7 +401,23 @@ class Process extends Component
 
         foreach ($feed['fieldMapping'] as $fieldHandle => $fieldInfo) {
             if (Hash::get($fieldInfo, 'nativeField')) {
-                $fieldValue = Plugin::$plugin->fields->parseNativeField($feed, $element, $feedData, $fieldHandle, $fieldInfo);
+                try {
+                    $fieldValue = Plugin::$plugin->fields->parseNativeField($feed, $element, $feedData, $fieldHandle, $fieldInfo);
+                } catch (Throwable $e) {
+                    if (!$continueOnError) {
+                        throw $e;
+                    }
+
+                    Plugin::error('Error parsing field `{field}` on node `#{i}`: `{e} - {f}: {l}`.', [
+                        'field' => $fieldHandle,
+                        'i' => ($step + 1),
+                        'e' => $e->getMessage(),
+                        'f' => basename($e->getFile()),
+                        'l' => $e->getLine(),
+                    ]);
+                    Craft::$app->getErrorHandler()->logException($e);
+                    continue;
+                }
 
                 if ($fieldValue !== null) {
                     if ($feed['setEmptyValues'] ||
@@ -417,7 +435,23 @@ class Process extends Component
         // Then, do the same for custom fields. Again, this should be done after populating the element attributes
         foreach ($feed['fieldMapping'] as $fieldHandle => $fieldInfo) {
             if (Hash::get($fieldInfo, 'field')) {
-                $fieldValue = Plugin::$plugin->fields->parseField($feed, $element, $feedData, $fieldHandle, $fieldInfo);
+                try {
+                    $fieldValue = Plugin::$plugin->fields->parseField($feed, $element, $feedData, $fieldHandle, $fieldInfo);
+                } catch (Throwable $e) {
+                    if (!$continueOnError) {
+                        throw $e;
+                    }
+
+                    Plugin::error('Error parsing field `{field}` on node `#{i}`: `{e} - {f}: {l}`.', [
+                        'field' => $fieldHandle,
+                        'i' => ($step + 1),
+                        'e' => $e->getMessage(),
+                        'f' => basename($e->getFile()),
+                        'l' => $e->getLine(),
+                    ]);
+                    Craft::$app->getErrorHandler()->logException($e);
+                    continue;
+                }
 
                 if ($fieldValue !== null) {
                     if ($feed['setEmptyValues'] ||

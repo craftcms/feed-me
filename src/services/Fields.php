@@ -279,13 +279,20 @@ class Fields extends Component
     public function parseField($feed, $element, $feedData, $fieldHandle, $fieldInfo): mixed
     {
         if ($this->hasEventHandlers(self::EVENT_BEFORE_PARSE_FIELD)) {
-            $this->trigger(self::EVENT_BEFORE_PARSE_FIELD, new FieldEvent([
+            $event = new FieldEvent([
                 'feedData' => $feedData,
                 'fieldHandle' => $fieldHandle,
                 'fieldInfo' => $fieldInfo,
                 'element' => $element,
                 'feed' => $feed,
-            ]));
+            ]);
+            $this->trigger(self::EVENT_BEFORE_PARSE_FIELD, $event);
+
+            $feedData = $event->feedData;
+            $fieldHandle = $event->fieldHandle;
+            $fieldInfo = $event->fieldInfo;
+            $element = $event->element;
+            $feed = $event->feed;
         }
 
         $fieldClassHandle = Hash::get($fieldInfo, 'field');
@@ -344,13 +351,20 @@ class Fields extends Component
     public function parseNativeField($feed, $element, $feedData, $fieldHandle, $fieldInfo): mixed
     {
         if ($this->hasEventHandlers(self::EVENT_BEFORE_PARSE_NATIVE_FIELD)) {
-            $this->trigger(self::EVENT_BEFORE_PARSE_NATIVE_FIELD, new FieldEvent([
+            $event = new FieldEvent([
                 'feedData' => $feedData,
                 'fieldHandle' => $fieldHandle,
                 'fieldInfo' => $fieldInfo,
                 'element' => $element,
                 'feed' => $feed,
-            ]));
+            ]);
+            $this->trigger(self::EVENT_BEFORE_PARSE_NATIVE_FIELD, $event);
+
+            $feedData = $event->feedData;
+            $fieldHandle = $event->fieldHandle;
+            $fieldInfo = $event->fieldInfo;
+            $element = $event->element;
+            $feed = $event->feed;
         }
 
         $fieldClassHandle = Hash::get($fieldInfo, 'nativeField');

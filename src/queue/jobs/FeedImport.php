@@ -132,7 +132,7 @@ class FeedImport extends BaseBatchedJob implements RetryableJobInterface
     protected function processItem(mixed $item): void
     {
         try {
-            Plugin::$plugin->process->processFeed($this->_index, $this->_feedSettings, $this->processedElementIds, $item, $this->batchIndex);
+            Plugin::$plugin->process->processFeed($this->_index, $this->_feedSettings, $this->processedElementIds, $item, $this->batchIndex, $this->continueOnError);
         } catch (Throwable $e) {
             if (!$this->continueOnError) {
                 throw $e;

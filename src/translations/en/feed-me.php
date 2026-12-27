@@ -127,6 +127,7 @@ return [
     'Entry error: Could not create author - `{e}`.' => 'Entry error: Could not create author - `{e}`.',
     'Entry error: Could not create parent - `{e}`.' => 'Entry error: Could not create parent - `{e}`.',
     'Error `{i}`.' => 'Error `{i}`.',
+    'Error parsing field `{field}` on node `#{i}`: `{e} - {f}: {l}`.' => 'Error parsing field `{field}` on node `#{i}`: `{e} - {f}: {l}`.',
     'Errors' => 'Errors',
     'Event Fields' => 'Event Fields',
     'Event error: Could not create author - `{e}`.' => 'Event error: Could not create author - `{e}`.',
