@@ -1,5 +1,9 @@
 # Release Notes for Feed Me
 
+## Unreleased
+
+- Fixed a bug where an exception thrown while parsing a single field discarded the entire feed item even when `continueOnError` was enabled, and updated `EVENT_BEFORE_PARSE_FIELD` / `EVENT_BEFORE_PARSE_NATIVE_FIELD` to apply modifications made by event handlers. ([#1753](https://github.com/craftcms/feed-me/issues/1753))
+
 ## 6.21.0 - 2026-12-21
 
 - Improved the field mapping screen for Matrix fields. ([#1791](https://github.com/craftcms/feed-me/issues/1791), [#1808](https://github.com/craftcms/feed-me/pull/1808))
